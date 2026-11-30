@@ -75,11 +75,9 @@ def school_id_of(user=_CURRENT) -> int:
 
 def actors_required(*allowed):
     """Decorator only lets in allowed users return HTTP forbidden otherwise."""
-    def decorator(view):
-    """takes in the route for decoration"""
+    def decorator(view):# takes in the route for decoration
         @wraps(view) #needed so route keeps name not wapper
-        def wrapper(*args, **kwargs):
-            """accepts position and keyword input. Sees if actor is allowed if so then they run the route otherwise return forbidden"""
+        def wrapper(*args, **kwargs): # accepts position and keyword input. Sees if actor is allowed if so then they run the route otherwise return forbidden
             if actor_of() not in allowed:
                 return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN) #makes json and sets status
             return view(*args, **kwargs)
