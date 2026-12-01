@@ -12,6 +12,7 @@ from src.repositories.models import (
     StudentUsers,
     Teams,
 )
+from src.permissions import Actor, actors_required, is_system_admin, is_teacher
 from src.constants import (
     COMPETITION_START,
     COMPETITION_END,
@@ -22,14 +23,6 @@ from src.constants import (
 gold_division_api = Blueprint('gold_division_api', __name__)
 
 SUBMISSION_COOLDOWN_SECONDS = 60
-
-
-def is_site_admin(user) -> bool:
-    return isinstance(user, AdminUsers) and int(getattr(user, "Role", 0) or 0) == 1
-
-
-def is_teacher(user) -> bool:
-    return isinstance(user, AdminUsers) and int(getattr(user, "Role", 0) or 0) == 0
 
 
 def normalize_division(value) -> str:
@@ -592,11 +585,8 @@ def build_project_team_rows(teams: list[Teams], project_id: int, *, include_grad
 # -----------------------------
 @gold_division_api.route('/create', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.STUDENT)
 def create_gold_submission():
-
-    if not isinstance(current_user, StudentUsers):
-        return jsonify({'message': 'Only students can submit'}), 403
-
     data = request.get_json() or {}
     scratch_link = (data.get("scratch_link") or "").strip()
     description_link = (data.get("description_link") or "").strip()
@@ -674,11 +664,8 @@ def create_gold_submission():
 # -----------------------------
 @gold_division_api.route('/visible', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 def get_visible_submissions():
-
-    if not isinstance(current_user, AdminUsers):
-        return jsonify({'message': 'Admins/teachers only'}), 403
-
     project_id = request.args.get('project_id', type=int)
     team_id = request.args.get('team_id', type=int)
     project = None
@@ -690,7 +677,7 @@ def get_visible_submissions():
         if not project:
             return jsonify({'message': 'Gold Division project not found'}), 404
 
-    if is_site_admin(current_user):
+    if is_system_admin():
         if team_id is not None:
             if team_id <= 0:
                 return jsonify({'message': 'Missing or invalid team_id'}), 400
@@ -753,7 +740,7 @@ def get_visible_submissions():
             "submissions": result,
         }), 200
 
-    if is_teacher(current_user):
+    if is_teacher():
         if team_id is not None:
             if team_id <= 0:
                 return jsonify({'message': 'Missing or invalid team_id'}), 400
@@ -841,11 +828,8 @@ def get_visible_submissions():
 # -----------------------------
 @gold_division_api.route('/all', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 def get_all_submissions():
-
-    if not is_site_admin(current_user):
-        return jsonify({'message': 'Admins only'}), 403
-
     submissions = get_latest_visible_submissions_for_query(GoldDivision.query)
 
     result = [
@@ -867,11 +851,8 @@ def get_all_submissions():
 # -----------------------------
 @gold_division_api.route('/history/<int:submission_id>', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 def get_submission_history(submission_id):
-
-    if not is_site_admin(current_user):
-        return jsonify({'message': 'Admins only'}), 403
-
     submission = GoldDivision.query.get(submission_id)
     if not submission:
         return jsonify({'message': 'Submission not found'}), 404
@@ -911,11 +892,8 @@ def get_submission_history(submission_id):
 # -----------------------------
 @gold_division_api.route('/grade/<int:submission_id>', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 def grade_submission(submission_id):
-
-    if not is_site_admin(current_user):
-        return jsonify({'message': 'Admins only'}), 403
-
     submission = GoldDivision.query.get(submission_id)
 
     if not submission:
@@ -946,11 +924,8 @@ def grade_submission(submission_id):
 # -----------------------------
 @gold_division_api.route('/request-regrade', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.STUDENT)
 def request_regrade():
-
-    if not isinstance(current_user, StudentUsers):
-        return jsonify({'message': 'Students only'}), 403
-
     data = request.get_json() or {}
     project_id = data.get("project_id")
 
@@ -990,11 +965,8 @@ def request_regrade():
 # -----------------------------
 @gold_division_api.route('/my', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.STUDENT)
 def get_my_submission():
-
-    if not isinstance(current_user, StudentUsers):
-        return jsonify({'message': 'Students only'}), 403
-
     project_id = request.args.get('project_id', type=int)
     if project_id is None or project_id <= 0:
         return jsonify({'message': 'Missing or invalid project_id'}), 400
