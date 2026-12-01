@@ -17,6 +17,15 @@ def normalize_division(value):
     v = str(value or "").strip().lower()
     return next((d for d in Division if d.value.lower() == v), None)
 
+def parse_divisions(values) -> list[str] | None:
+    """gets division names and akes out duplicates, returns None if empty or unknown"""
+    if not isinstance(values, (list, tuple)) or not values:
+        return None
+    found = [normalize_division(v) for v in values]
+    if any(d is None for d in found):
+        return None
+    return list(dict.fromkeys(d.value for d in found))
+
 EMPTY = -1
 
 # Team Max
