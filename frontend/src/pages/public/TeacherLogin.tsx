@@ -79,6 +79,9 @@ class TeacherLogin extends Component<{}, TeacherLoginPageState> {
       }
       return <Navigate to="/admin" replace />;
     }
+    if (this.state.role === 2) {
+        return <Navigate to="/competition-admin" replace />;
+      }
 
     return (
       <>

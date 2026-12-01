@@ -43,3 +43,7 @@ def test_scoreboard_job_scheduled(app):
     from src.extensions import scheduler
 
     assert scheduler.get_job("scoreboard_snapshot_job") is not None
+
+def test_competition_admin_create_needs_login(client):
+    response = client.post("/api/auth/competition-admin/create", json={})
+    assert response.status_code == 401

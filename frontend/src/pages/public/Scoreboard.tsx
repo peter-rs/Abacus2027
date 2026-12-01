@@ -20,7 +20,7 @@ import {
 
 import "../../styling/Scoreboard.scss";
 
-type Role = "admin" | "teacher" | "student";
+type Role = "admin" | "competition-admin" |"teacher" | "student";
 type Division = "Blue" | "Gold";
 type ProjectType = "competition" | "practice";
 
