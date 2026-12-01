@@ -11,6 +11,8 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from container import Container
+from src.constants import StaffRole
+from src.permissions import Actor, actors_required, is_system_admin, school_id_of
 from src.api_utils import get_value_or_empty
 from src.config import env_bool, require_env, require_int_env
 from src.email import send_password_link_email
@@ -112,8 +114,7 @@ def user_identity_lookup(user):
 def get_user_role(user_repo: UserRepository = Provide[Container.user_repo]):
     status = user_repo.get_user_status()  # "admin" | "student" | "unknown"
     if status == "admin":
-        # AdminUsers: Role 0 = teacher, Role 1 = admin
-        role = int(getattr(current_user, "Role", 0) or 0)
+        role = int(current_user.Role or 0)   # the stored role number, returned to the frontend as-is
         return make_response({"role": role, "status": status}, HTTPStatus.OK)
     if status == "student":
         return make_response({"role": 0, "status": status}, HTTPStatus.OK)
@@ -281,7 +282,7 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
         password_hash=password_hash,
         questionOne=questionOne,
         questionTwo=questionTwo,
-        role=0,
+        role=StaffRole.TEACHER.value,  # public registration can only ever create teachers
     )
 
     if not DEBUGGER_MODE:
@@ -311,14 +312,12 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
 
 @auth_api.route("/student/create", methods=["POST"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def create_student_user(
     user_repo: UserRepository = Provide[Container.user_repo],
     team_repo: TeamRepository = Provide[Container.team_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
 
     # Per policy: store only hashed emails. Front end sends email_hash.
@@ -357,11 +356,10 @@ def create_student_user(
     if user_repo.does_student_emailhash_exist(email_hash):
         return make_response({"message": "Student already exists"}, HTTPStatus.NOT_ACCEPTABLE)
 
-    role = int(getattr(current_user, "Role", 0) or 0)  # 0 = teacher, 1 = admin
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
@@ -391,9 +389,9 @@ def create_student_user(
         password_hash = generate_password_hash(password) if password else None
 
     teacher_id = current_user.Id
-    if role == 1:
+    if is_system_admin():
         teacher = (
-            AdminUsers.query.filter_by(SchoolId=school_id, Role=0)
+            AdminUsers.query.filter_by(SchoolId=school_id, Role=StaffRole.TEACHER.value)
             .order_by(AdminUsers.Id.asc())
             .first()
         )
@@ -422,14 +420,12 @@ def create_student_user(
 
 @auth_api.route("/student/delete", methods=["DELETE"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def delete_student_user(
     user_repo: UserRepository = Provide[Container.user_repo],
     team_repo: TeamRepository = Provide[Container.team_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
     team_id = int(get_value_or_empty(input_json, "team_id") or 0)
     member_id = int(get_value_or_empty(input_json, "member_id") or 0)
@@ -441,11 +437,10 @@ def delete_student_user(
             HTTPStatus.NOT_ACCEPTABLE,
         )
 
-    role = int(getattr(current_user, "Role", 0) or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
@@ -469,6 +464,7 @@ def delete_student_user(
 
 @auth_api.route("/student/invite", methods=["POST"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def send_student_password_link(
     user_repo: UserRepository = Provide[Container.user_repo],
@@ -478,9 +474,6 @@ def send_student_password_link(
     Sends or re-sends a password link email to a student.
     Verifies the provided email matches the stored hash for the team/member.
     """
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
     team_id = int(get_value_or_empty(input_json, "team_id") or 0)
     member_id = int(get_value_or_empty(input_json, "member_id") or 0)
@@ -493,11 +486,10 @@ def send_student_password_link(
             HTTPStatus.NOT_ACCEPTABLE,
         )
 
-    role = int(getattr(current_user, "Role", 0) or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)

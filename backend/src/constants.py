@@ -3,7 +3,7 @@ from enum import Enum, IntEnum
 
 class StaffRole(IntEnum):
     TEACHER = 0
-    SYSTEM_ADMIN = 1        
+    SYSTEM_ADMIN = 1
     COMPETITION_ADMIN = 2
 
 class Division(Enum):
@@ -11,14 +11,12 @@ class Division(Enum):
     GOLD = "Gold"
     EAGLE = "Eagle"
 
-#Issues from differnece in storage
+# Issues from difference in storage
 def normalize_division(value): 
     """Teams stores 'Blue', Projects stores 'blue'. Compare through this."""
     v = str(value or "").strip().lower()
     return next((d for d in Division if d.value.lower() == v), None)
 
-TEACHER_ROLE = StaffRole.TEACHER.value
-ADMIN_ROLE = StaffRole.SYSTEM_ADMIN.value
 EMPTY = -1
 
 # Team Max
