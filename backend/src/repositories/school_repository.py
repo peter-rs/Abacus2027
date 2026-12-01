@@ -1,15 +1,15 @@
 from typing import List, Optional
 
+from src.permissions import is_staff, is_student
 from src.repositories.database import db
 from .models import AdminUsers, StudentUsers, Schools, Teams
 
-
 class SchoolRepository:
     def is_admin_user(self, user) -> bool:
-        return isinstance(user, AdminUsers)
+        return is_staff(user)
 
     def is_student_user(self, user) -> bool:
-        return isinstance(user, StudentUsers)
+        return is_student(user)
 
     def get_school_by_id(self, school_id: int) -> Optional[Schools]:
         return Schools.query.filter(Schools.Id == school_id).one_or_none()

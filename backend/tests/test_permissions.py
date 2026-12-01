@@ -1,4 +1,4 @@
-""" tests for src/permissions.py. Not using database: instead users and teams are plain model objects."""
+""" Unit tests for src/permissions.py. No database: users and teams are plain model objects."""
 import pytest
 
 from src import permissions
