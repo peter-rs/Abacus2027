@@ -16,9 +16,7 @@ from src.permissions import Actor, actors_required, can_view_submission, is_stud
 from src.repositories.database import db
 from src.repositories.models import (
     Testcases,
-    StudentUsers,
     Teams,
-    AdminUsers,
     HelpRequests,
     HelpRequestMessages,
 )
@@ -182,14 +180,12 @@ def convert_tap_to_json(file_path, role, current_level, hasLVLSYSEnabled):
 
 @submission_api.route('/student_submit_status', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.STUDENT)
 @inject
 def get_student_submit_status(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo],
     project_repo: ProjectRepository = Provide[Container.project_repo],
 ):
-    if not is_student():
-        return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
-
     project_id = request.args.get("project_id", type=int)
     if project_id is None or project_id <= 0:
         return make_response({'message': 'project_id is required'}, HTTPStatus.BAD_REQUEST)
@@ -392,6 +388,7 @@ def log_ui_click():
 
 @submission_api.route('/problem-review', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def problem_review(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo],
@@ -400,9 +397,6 @@ def problem_review(
     team_repo: TeamRepository = Provide[Container.team_repo],
     user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if not is_system_admin():
-        return make_response("Not Authorized", HTTPStatus.UNAUTHORIZED)
-
     project_id_raw = (request.args.get("project_id") or "").strip()
     if not project_id_raw.isdigit():
         return make_response(jsonify({"message": "Invalid project_id"}), HTTPStatus.BAD_REQUEST)
@@ -685,6 +679,7 @@ def create_help_request_message(request_id: int):
 
 @submission_api.route('/help-requests', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def get_all_help_requests(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo],
@@ -693,9 +688,6 @@ def get_all_help_requests(
     project_repo: ProjectRepository = Provide[Container.project_repo],
     school_repo: SchoolRepository = Provide[Container.school_repo],
 ):
-    if not is_system_admin():
-        return make_response(jsonify({'message': 'Not Authorized'}), HTTPStatus.UNAUTHORIZED)
-
     requests = submission_repo.get_all_help_requests()
 
     payload = []
