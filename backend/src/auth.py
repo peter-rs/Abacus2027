@@ -11,7 +11,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from container import Container
-from src.constants import StaffRole
+from src.constants import StaffRole, parse_divisions
 from src.permissions import Actor, actors_required, is_system_admin, school_id_of
 from src.api_utils import get_value_or_empty
 from src.config import env_bool, require_env, require_int_env
@@ -307,6 +307,68 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
 
     return make_response(
         {"message": "Account successfully created in debugging mode."},
+        HTTPStatus.OK,
+    )
+    
+@auth_api.route("/competition-admin/create", methods=["POST"])
+@jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
+@inject
+def create_competition_admin(user_repo: UserRepository = Provide[Container.user_repo]):
+    """System admin creates a competition admin for one or more divisions. The new admin gets a password link by email."""
+    input_json = request.get_json() or {}
+
+    first_name = get_value_or_empty(input_json, "fname")
+    last_name = get_value_or_empty(input_json, "lname")
+    email = get_value_or_empty(input_json, "email").strip().lower()
+    divisions = parse_divisions(input_json.get("divisions"))
+
+    if not (first_name and last_name and email):
+        return make_response(
+            {"message": "Missing required data. fname, lname and email are required."},
+            HTTPStatus.NOT_ACCEPTABLE,
+        )
+
+    if divisions is None:
+        return make_response(
+            {"message": "divisions must be a non-empty list of Blue, Gold or Eagle."},
+            HTTPStatus.NOT_ACCEPTABLE,
+        )
+
+    if user_repo.does_admin_email_exist(email):
+        return make_response({"message": "Email already exists"}, HTTPStatus.NOT_ACCEPTABLE)
+
+    password_hash = generate_password_hash(DEBUG_DEFAULT_PASSWORD) if DEBUGGER_MODE else None
+
+    admin = user_repo.create_competition_admin(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        password_hash=password_hash,
+        divisions=divisions,
+    )
+
+    if DEBUGGER_MODE:
+        return make_response(
+            {"message": "Competition admin created in debugging mode.", "id": admin.Id, "divisions": divisions},
+            HTTPStatus.OK,
+        )
+
+    try:
+        token = create_password_token("admin", admin.Id, admin.PasswordHash or "")
+        send_password_link_email(
+            to_email=email,
+            link=build_password_link(token),
+            account_type="admin",
+        )
+    except Exception as e:
+        return make_response(
+            {"message": f"Account created but failed to send email: {str(e)}", "id": admin.Id},
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+        )
+
+    return make_response(
+        {"message": "Competition admin created. A password link was emailed.", "id": admin.Id, "divisions": divisions},
         HTTPStatus.OK,
     )
 
