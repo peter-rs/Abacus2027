@@ -2,7 +2,7 @@ import datetime
 from typing import List, Optional, Union
 
 from src.repositories.database import db
-from .models import AdminUsers, StudentUsers, Schools, LoginAttempts
+from .models import AdminUsers, CompetitionAdminDivisions, StudentUsers, Schools, LoginAttempts
 
 from nanoid import generate
 from src.constants import StaffRole
@@ -60,6 +60,33 @@ class UserRepository:
         db.session.commit()
         return admin
 
+    def create_competition_admin(
+        self,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password_hash: Optional[str],
+        divisions: List[str],
+    ) -> AdminUsers:
+        """Creates the account and its division rows in one transaction."""
+        admin = AdminUsers(
+            Firstname=first_name,
+            Lastname=last_name,
+            Email=email,
+            SchoolId=None,
+            PasswordHash=password_hash,
+            IsLocked=False,
+            Role=StaffRole.COMPETITION_ADMIN.value,
+        )
+        db.session.add(admin)
+        db.session.flush()
+        db.session.add_all(
+            [CompetitionAdminDivisions(AdminId=admin.Id, Division=d) for d in divisions]
+        )
+        db.session.commit()
+        db.session.commit()
+        return admin
+        
     def send_admin_attempt_data(self, email: str, ipadr: str, time: datetime.datetime):
         login_attempt = LoginAttempts(IPAddress=ipadr, Email=email, Time=time)
         db.session.add(login_attempt)
