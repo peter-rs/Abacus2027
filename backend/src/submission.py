@@ -12,7 +12,7 @@ from dependency_injector.wiring import inject, Provide
 from openpyxl import Workbook
 
 from container import Container
-from src.constants import ADMIN_ROLE
+from src.permissions import Actor, actors_required, can_view_submission, is_student, is_system_admin, is_teacher
 from src.repositories.database import db
 from src.repositories.models import (
     Testcases,
@@ -34,7 +34,7 @@ submission_api = Blueprint('submission_api', __name__)
 
 
 def is_help_request_admin() -> bool:
-    return getattr(current_user, "Role", None) == ADMIN_ROLE
+    return is_system_admin()
 
 
 def can_access_help_request(req) -> bool:
@@ -44,10 +44,10 @@ def can_access_help_request(req) -> bool:
     if is_help_request_admin():
         return True
 
-    if isinstance(current_user, StudentUsers):
+    if is_student():
         return int(getattr(req, "StudentId", 0) or 0) == int(getattr(current_user, "Id", 0) or 0)
 
-    if isinstance(current_user, AdminUsers):
+    if is_teacher():
         return int(getattr(req, "TeacherId", 0) or 0) == int(getattr(current_user, "Id", 0) or 0)
 
     return False
@@ -187,7 +187,7 @@ def get_student_submit_status(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo],
     project_repo: ProjectRepository = Provide[Container.project_repo],
 ):
-    if not isinstance(current_user, StudentUsers):
+    if not is_student():
         return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
 
     project_id = request.args.get("project_id", type=int)
@@ -230,7 +230,7 @@ def get_testcase_errors(submission_repo: SubmissionRepository = Provide[Containe
     if project_id is None:
         return make_response("Submission missing project association", HTTPStatus.INTERNAL_SERVER_ERROR)
 
-    output = convert_tap_to_json(submission.OutputFilepath, getattr(current_user, "Role", 0), 0, False)
+    output = convert_tap_to_json(submission.OutputFilepath, 1 if is_system_admin() else 0, 0, False)
     # Attach hidden flags from DB Testcases table (source of truth)
     try:
         obj = json.loads(output) if isinstance(output, str) else (output or {})
@@ -259,8 +259,7 @@ def get_testcase_errors(submission_repo: SubmissionRepository = Provide[Containe
                 if isinstance(r.get("test"), dict):
                     r["test"]["hidden"] = is_hidden
 
-            is_admin_user = getattr(current_user, "Role", None) == ADMIN_ROLE
-            if not is_admin_user:
+            if not is_system_admin():
                 for r in results:
                     if not isinstance(r, dict) or not bool(r.get("hidden", False)):
                         continue
@@ -297,9 +296,8 @@ def codefinder(
     fmt = (request.args.get("format", "") or "").strip().lower()
     want_json = fmt in ("json", "view", "preview")
 
-    if not user_repo.is_admin():
-        if not submission_repo.submission_view_verification(current_user.Id, submission_id):
-            return make_response("Unauthorized", HTTPStatus.FORBIDDEN)
+    if not can_view_submission(submission_repo.get_submission_by_submission_id(submission_id)):
+        return make_response("Unauthorized", HTTPStatus.FORBIDDEN)
 
     code_output = submission_repo.get_code_path_by_submission_id(submission_id)
     if not code_output:
@@ -402,7 +400,7 @@ def problem_review(
     team_repo: TeamRepository = Provide[Container.team_repo],
     user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if getattr(current_user, "Role", None) != ADMIN_ROLE:
+    if not is_system_admin():
         return make_response("Not Authorized", HTTPStatus.UNAUTHORIZED)
 
     project_id_raw = (request.args.get("project_id") or "").strip()
@@ -494,14 +492,10 @@ def get_submission_data(
     if not submission:
         return make_response("Submission not found", HTTPStatus.NOT_FOUND)
 
-    is_admin_request = getattr(current_user, "Role", None) == ADMIN_ROLE
     user_status = user_repo.get_user_status()
-    role = "admin" if is_admin_request else (user_status or "student")
+    role = "admin" if is_system_admin() else (user_status or "student")
 
-    if not is_admin_request and not submission_repo.submission_view_verification(current_user.Id, submission_id):
-        return make_response("Unauthorized", HTTPStatus.FORBIDDEN)
-
-    if getattr(current_user, "Role", None) != ADMIN_ROLE and not submission_repo.submission_view_verification(current_user.Id, submission_id):
+    if not can_view_submission(submission):
         return make_response("Unauthorized", HTTPStatus.FORBIDDEN)
 
     user_id = int(getattr(submission, "User", 0) or 0)
@@ -541,6 +535,7 @@ def get_submission_data(
 
 @submission_api.route('/help-request', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.STUDENT, Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def create_help_request(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo]
@@ -555,8 +550,8 @@ def create_help_request(
         return make_response(jsonify({'message': 'Reason, and description are required'}), HTTPStatus.BAD_REQUEST)
 
     new_id = submission_repo.create_help_request(
-        student_id=current_user.Id if isinstance(current_user, StudentUsers) else None,
-        teacher_id=current_user.Id if not isinstance(current_user, StudentUsers) else None,
+        student_id=current_user.Id if is_student() else None,
+        teacher_id=current_user.Id if not is_student() else None,
         problem_id=problem_id if problem_id else None,
         description=description,
         reason=reason
@@ -677,9 +672,9 @@ def create_help_request_message(request_id: int):
 
     message = HelpRequestMessages(
         HelpRequestId=request_id,
-        SenderType='admin' if isinstance(current_user, AdminUsers) else 'student',
-        StudentId=current_user.Id if isinstance(current_user, StudentUsers) else None,
-        AdminId=current_user.Id if isinstance(current_user, AdminUsers) else None,
+        SenderType='student' if is_student() else 'admin',
+        StudentId=current_user.Id if is_student() else None,
+        AdminId=current_user.Id if not is_student() else None,
         Body=body,
     )
     db.session.add(message)
@@ -698,7 +693,7 @@ def get_all_help_requests(
     project_repo: ProjectRepository = Provide[Container.project_repo],
     school_repo: SchoolRepository = Provide[Container.school_repo],
 ):
-    if getattr(current_user, "Role", None) != ADMIN_ROLE:
+    if not is_system_admin():
         return make_response(jsonify({'message': 'Not Authorized'}), HTTPStatus.UNAUTHORIZED)
 
     requests = submission_repo.get_all_help_requests()
@@ -761,6 +756,7 @@ def get_all_help_requests(
 
 @submission_api.route('/my-help-requests', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.STUDENT, Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def get_my_help_requests(
     submission_repo: SubmissionRepository = Provide[Container.submission_repo],
@@ -769,8 +765,8 @@ def get_my_help_requests(
 ):
 
     requests = submission_repo.get_student_help_requests(
-        current_user.Id if isinstance(current_user, StudentUsers) else None,
-        current_user.Id if not isinstance(current_user, StudentUsers) else None
+        current_user.Id if is_student() else None,
+        current_user.Id if not is_student() else None
     )
 
     payload = []
