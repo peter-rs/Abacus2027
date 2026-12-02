@@ -1,5 +1,5 @@
 import { Helmet } from "react-helmet";
-import { FaPuzzlePiece, FaSchool, FaUpload, FaClipboard, FaComments } from "react-icons/fa";
+import { FaPuzzlePiece, FaSchool, FaUpload, FaClipboard, FaComments, FaUserPlus } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
 import DirectoryBreadcrumbs from '../components/DirectoryBreadcrumbs';
@@ -53,6 +53,13 @@ export default function AdminMenu() {
             to: "/admin/help-requests",
             className: "admin-menu-nav__item admin-menu-nav__item--help-requests",
             icon: <FaClipboard aria-hidden="true" />,
+        },
+        {
+            title: "Create Competition Admin",
+            description: "Invite a competition admin and choose their divisions.",
+            to: "/admin/competition-admins/new",
+            className: "admin-menu-nav__item admin-menu-nav__item--competition-admins",
+            icon: <FaUserPlus aria-hidden="true" />,
         },
     ];
 

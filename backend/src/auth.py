@@ -12,7 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from container import Container
 from src.constants import StaffRole, parse_divisions
-from src.permissions import Actor, actors_required, is_system_admin, school_id_of
+from src.permissions import Actor, actors_required, is_competition_admin, is_system_admin, school_id_of
 from src.api_utils import get_value_or_empty
 from src.config import env_bool, require_env, require_int_env
 from src.email import send_password_link_email
@@ -315,7 +315,10 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
 @actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def create_competition_admin(user_repo: UserRepository = Provide[Container.user_repo]):
-    """System admin creates a competition admin for one or more divisions. The new admin gets a password link by email."""
+    """
+    System admin creates a competition admin for one or more divisions. Creates the account only;
+    the password link is sent by /competition-admin/invite, so it can be re-sent if the email fails.
+    """
     input_json = request.get_json() or {}
 
     first_name = get_value_or_empty(input_json, "fname")
@@ -348,29 +351,39 @@ def create_competition_admin(user_repo: UserRepository = Provide[Container.user_
         divisions=divisions,
     )
 
+    return make_response(
+        {"message": "Competition admin created.", "id": admin.Id, "divisions": divisions},
+        HTTPStatus.OK,
+    )
+
+
+@auth_api.route("/competition-admin/invite", methods=["POST"])
+@jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
+@inject
+def invite_competition_admin(user_repo: UserRepository = Provide[Container.user_repo]):
+    """Sends (or re-sends) the password link to a competition admin. Only works for competition admin accounts."""
+    input_json = request.get_json() or {}
+    admin_id = int(get_value_or_empty(input_json, "id") or 0)
+
+    admin = user_repo.get_admin_by_id(admin_id) if admin_id > 0 else None
+    if admin is None or not is_competition_admin(admin):
+        return make_response({"message": "Competition admin not found."}, HTTPStatus.NOT_FOUND)
+
     if DEBUGGER_MODE:
-        return make_response(
-            {"message": "Competition admin created in debugging mode.", "id": admin.Id, "divisions": divisions},
-            HTTPStatus.OK,
-        )
+        return make_response({"message": "Email invite skipped in debugging mode."}, HTTPStatus.OK)
 
     try:
         token = create_password_token("admin", admin.Id, admin.PasswordHash or "")
         send_password_link_email(
-            to_email=email,
+            to_email=admin.Email,
             link=build_password_link(token),
             account_type="admin",
         )
     except Exception as e:
-        return make_response(
-            {"message": f"Account created but failed to send email: {str(e)}", "id": admin.Id},
-            HTTPStatus.INTERNAL_SERVER_ERROR,
-        )
+        return make_response({"message": f"Failed to send email: {str(e)}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
-    return make_response(
-        {"message": "Competition admin created. A password link was emailed.", "id": admin.Id, "divisions": divisions},
-        HTTPStatus.OK,
-    )
+    return make_response({"message": "Password link emailed."}, HTTPStatus.OK)
 
 @auth_api.route("/student/create", methods=["POST"])
 @jwt_required()
