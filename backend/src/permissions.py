@@ -96,7 +96,7 @@ def can_view_eagle_chat(team, user=_CURRENT) -> bool:
         return school > 0 and int(getattr(team, "SchoolId", 0) or 0) == school
     return False   #division not setup yet
 
-def can_view_submissions(submission, user = _CURRENT) -> bool:
+def can_view_submission(submission, user = _CURRENT) -> bool:
     """You can view submissions if you are System admin. Teacher admin only should be allowed to see theri team, and Competition should be be able to see their dvision"""
     user = _resolve_user(user)
     if submission is None:
