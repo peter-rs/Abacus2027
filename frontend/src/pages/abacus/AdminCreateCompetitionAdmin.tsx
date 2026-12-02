@@ -35,7 +35,7 @@ export default function AdminCreateCompetitionAdmin() {
             ? 'You are not allowed to do that.'
             : err.response?.data?.message || fallback;
 
-    // Sends (or re-sends) the password link for an account that already exists.
+    // Sends the password link for an account that already exists.
     const sendInvite = async (id: number) => {
         setError('');
         setSubmitting(true);
