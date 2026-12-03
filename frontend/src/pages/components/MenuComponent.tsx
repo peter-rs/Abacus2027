@@ -18,7 +18,7 @@ interface MenuComponentProps {
     variant?: "app" | "home" | "public";
     onScrollToSection?: (key: "about" | "event" | "rules") => void;
     onRequestHelp?: () => void;
-    onUserRole?: (role: "admin" | "teacher" | "student") => void;
+    onUserRole?: (role: "admin" | "competition-admin" | "teacher" | "student") => void;
 }
 
 type DashboardInfo = {
@@ -32,6 +32,7 @@ interface MenuComponentState {
     isRoleLoaded: boolean;
     isStudent: boolean;
     isAdminRole: boolean;
+    isCompetitionAdmin: boolean;
 }
 
 class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
@@ -43,6 +44,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
             isRoleLoaded: false,
             isStudent: false,
             isAdminRole: false,
+            isCompetitionAdmin: false,
         };
     }
 
@@ -83,6 +85,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                     isRoleLoaded: true,
                     isStudent: true,
                     isAdminRole: false,
+                    isCompetitionAdmin: false,
                 });
                 this.props.onUserRole?.("student");
                 return info;
@@ -98,8 +101,23 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                         isRoleLoaded: true,
                         isStudent: false,
                         isAdminRole: true,
+                        isCompetitionAdmin: false,
                     });
                     this.props.onUserRole?.("admin");
+                    return info;
+                }
+
+                if (role === 2) {
+                    const info = { label: "Competition Admin", path: "/competition-admin" };
+                    this.setState({
+                        dashboardLabel: info.label,
+                        dashboardPath: info.path,
+                        isRoleLoaded: true,
+                        isStudent: false,
+                        isAdminRole: false,
+                        isCompetitionAdmin: true,
+                    });
+                    this.props.onUserRole?.("competition-admin");
                     return info;
                 }
 
@@ -111,6 +129,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                     isRoleLoaded: true,
                     isStudent: false,
                     isAdminRole: false,
+                    isCompetitionAdmin: false,
                 });
                 this.props.onUserRole?.("teacher");
                 return info;
@@ -123,6 +142,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                 isRoleLoaded: true,
                 isStudent: false,
                 isAdminRole: false,
+                isCompetitionAdmin: false,
             });
             this.props.onUserRole?.("student");
             return fallback;
@@ -134,6 +154,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                 isRoleLoaded: true,
                 isStudent: false,
                 isAdminRole: false,
+                isCompetitionAdmin: false,
             });
             this.props.onUserRole?.("student");
             return fallback;
@@ -217,6 +238,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                                         )}
                                         {this.state.isRoleLoaded &&
                                             !this.state.isStudent &&
+                                            !this.state.isCompetitionAdmin &&
                                             !this.state.isAdminRole && (
                                                 <Link
                                                     to="/teacher/help-requests"
@@ -310,6 +332,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
                                         )}
                                         {this.state.isRoleLoaded &&
                                             !this.state.isStudent &&
+                                            !this.state.isCompetitionAdmin &&
                                             !this.state.isAdminRole && (
                                                 <Link
                                                     to="/teacher/help-requests"
@@ -406,6 +429,7 @@ class MenuComponent extends Component<MenuComponentProps, MenuComponentState> {
 
                                 {this.state.isRoleLoaded &&
                                     !this.state.isStudent &&
+                                    !this.state.isCompetitionAdmin &&
                                     !this.state.isAdminRole && (
                                         <Link
                                             to="/teacher/help-requests"

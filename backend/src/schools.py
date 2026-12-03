@@ -4,6 +4,8 @@ from flask_jwt_extended import jwt_required, current_user
 from dependency_injector.wiring import inject, Provide
 from container import Container
 
+from src.permissions import Actor, actors_required
+from src.constants import StaffRole
 from src.repositories.school_repository import SchoolRepository
 from src.repositories.user_repository import UserRepository
 from src.repositories.models import AdminUsers, Teams
@@ -14,7 +16,7 @@ school_api = Blueprint("school_api", __name__)
 def teacher_id_for_school(school_id: int) -> int | None:
     teacher = (
         AdminUsers.query
-        .filter_by(SchoolId=int(school_id), Role=0)
+        .filter_by(SchoolId=int(school_id), Role=StaffRole.TEACHER.value)
         .order_by(AdminUsers.Id.asc())
         .first()
     )
@@ -22,10 +24,8 @@ def teacher_id_for_school(school_id: int) -> int | None:
     
 @school_api.route("/config/divisions", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 def get_division_config():
-    if not isinstance(current_user, AdminUsers):
-        return jsonify({"message": "Unauthorized"}), 403
-
     return jsonify(
         {
             "teamCaps": get_division_team_caps(),
@@ -82,7 +82,7 @@ def get_schools(
         for s in schools:
             teacher = (
                 AdminUsers.query
-                .filter_by(SchoolId=int(s.Id), Role=0)
+                .filter_by(SchoolId=int(s.Id), Role=StaffRole.TEACHER.value)
                 .order_by(AdminUsers.Id.asc())
                 .first()
             )
@@ -123,6 +123,7 @@ def get_my_school(
 
 @school_api.route("/admin/summary", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def admin_school_summary(
     school_repo: SchoolRepository = Provide[Container.school_repo],
@@ -137,9 +138,6 @@ def admin_school_summary(
       - virtual student count
       - team and student counts for each division, split by in-person vs virtual
     """
-    if (not school_repo.is_admin_user(current_user)) or int(getattr(current_user, "Role", 0) or 0) != 1:
-        return jsonify({"message": "Unauthorized"}), 403
-
     schools = school_repo.get_all_schools()
     payload = []
 

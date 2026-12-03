@@ -10,14 +10,14 @@ import os
 import re
 from datetime import datetime
 
-from src.repositories.models import AdminUsers, StudentUsers, Teams
+from src.permissions import Actor, actor_of, actors_required, is_system_admin 
+from src.repositories.models import StudentUsers, Teams
 from src.repositories.team_repository import TeamRepository
 from src.repositories.user_repository import UserRepository
 from src.repositories.school_repository import SchoolRepository
 from src.repositories.submission_repository import SubmissionRepository
 from src.repositories.project_repository import ProjectRepository
 from src.constants import (
-    ADMIN_ROLE,
     DIVISION_TEAM_CAPS,
     COMPETITION_START,
     COMPETITION_END,
@@ -154,6 +154,7 @@ def build_snapshot_response(scoreboard, status, transition_at=None):
 
 @team_api.route('/create', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def create_team(
     team_repo: TeamRepository = Provide[Container.team_repo],
@@ -162,8 +163,7 @@ def create_team(
 ):
     data = request.get_json()
 
-    school_id = int(getattr(current_user, "SchoolId", 0))
-    role = int(getattr(current_user, "Role", 0) or 0)
+    school_id = int(getattr(current_user, "SchoolId", None) or 0)
     requested_school_id = data.get("school_id")
 
     if requested_school_id:
@@ -175,7 +175,7 @@ def create_team(
     if school_id <= 0:
         return make_response({'message': 'Invalid school ID'}, HTTPStatus.BAD_REQUEST)
     
-    if role != ADMIN_ROLE and not is_registration_open():
+    if not is_system_admin() and not is_registration_open():
         return make_response({'message': 'Registration is closed.'}, HTTPStatus.FORBIDDEN)
 
     if team_repo.school_has_empty_team(school_id):
@@ -218,17 +218,15 @@ def create_team(
 
 @team_api.route('/update', methods=['PUT'])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def update_team(
     team_repo: TeamRepository = Provide[Container.team_repo],
     user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-        return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
-
     data = request.get_json()
     team_id = int(data.get("team_id") or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0))
+    school_id = int(getattr(current_user, "SchoolId", None) or 0)
     requested_school_id = data.get("school_id")
 
     if team_id <= 0:
@@ -302,17 +300,16 @@ def update_team(
 
 @team_api.route('/delete', methods=['DELETE'])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def delete_team(
     team_repo: TeamRepository = Provide[Container.team_repo],
     user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-            return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
     
     data = request.get_json()
     team_id = int(data.get("team_id") or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0))
+    school_id = int(getattr(current_user, "SchoolId", None) or 0)
     requested_school_id = data.get("school_id")
 
     if team_id <= 0:
@@ -346,6 +343,7 @@ def delete_team(
 
 @team_api.route("/byschool", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def get_teams_by_school(
     team_repo: TeamRepository = Provide[Container.team_repo],
@@ -356,10 +354,7 @@ def get_teams_by_school(
     Returns only hashed identifiers (no plaintext emails).
     '''
 
-    if not isinstance(current_user, AdminUsers):
-        return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
-
-    school_id = int(getattr(current_user, "SchoolId", 0))
+    school_id = int(getattr(current_user, "SchoolId", None) or 0)
     requested_school_id = request.args.get("school_id", type=int)
 
     if requested_school_id:
@@ -386,6 +381,7 @@ def get_teams_by_school(
 
 @team_api.route("/byschool/details", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def get_teams_by_school_detailed(
     team_repo: TeamRepository = Provide[Container.team_repo],
@@ -396,10 +392,7 @@ def get_teams_by_school_detailed(
     Returns only hashed identifiers (no plaintext emails).
     '''
 
-    if not isinstance(current_user, AdminUsers):
-        return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
-
-    school_id = int(getattr(current_user, "SchoolId", 0))
+    school_id = int(getattr(current_user, "SchoolId", None) or 0)
     requested_school_id = request.args.get("school_id", type=int)
 
     if requested_school_id:
@@ -448,6 +441,7 @@ def get_teams_by_school_detailed(
 
 @team_api.route("/members", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def get_members_by_team(
     user_repo: UserRepository = Provide[Container.user_repo],
@@ -455,9 +449,6 @@ def get_members_by_team(
     '''
     Lists members for a given team.
     '''
-
-    if not isinstance(current_user, AdminUsers):
-        return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
 
     team_id = request.args.get("team_id", type=int)
     if team_id is None:
@@ -475,6 +466,7 @@ def get_members_by_team(
 
 @team_api.route("/me", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.STUDENT)
 @inject
 def get_my_team(
     team_repo: TeamRepository = Provide[Container.team_repo],
@@ -519,11 +511,10 @@ def get_team_submission_summary(
     ]
     """
 
-    is_admin = isinstance(current_user, AdminUsers)
-    is_student = isinstance(current_user, StudentUsers)
-    is_global_admin = bool(
-        is_admin and int(getattr(current_user, "Role", 0) or 0) == ADMIN_ROLE
-    )
+    actor = actor_of()
+    is_admin = actor in (Actor.TEACHER, Actor.SYSTEM_ADMIN)
+    is_student = actor == Actor.STUDENT
+    is_global_admin = actor == Actor.SYSTEM_ADMIN
 
     if not (is_admin or is_student):
         return make_response({'message': 'Unauthorized'}, HTTPStatus.FORBIDDEN)
@@ -554,7 +545,7 @@ def get_team_submission_summary(
         if not team_id or team_id <= 0:
             return make_response({'message': 'team_id is required'}, HTTPStatus.BAD_REQUEST)
 
-        school_id = int(getattr(current_user, "SchoolId", 0))
+        school_id = int(getattr(current_user, "SchoolId", None) or 0)
         requested_school_id = request.args.get("school_id", type=int)
 
         if requested_school_id:
@@ -692,15 +683,12 @@ def get_scoreboard(
 
 @team_api.route("/scoreboard/download", methods=["GET"])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def download_scoreboard(
     team_repo: TeamRepository = Provide[Container.team_repo],
     project_repo: ProjectRepository = Provide[Container.project_repo],
-    user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Forbidden'}, HTTPStatus.FORBIDDEN)
-    
     division = request.args.get("division", type=str)
     is_online_raw = request.args.get("is_online", type=str)
 

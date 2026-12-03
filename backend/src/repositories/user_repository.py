@@ -2,24 +2,25 @@ import datetime
 from typing import List, Optional, Union
 
 from src.repositories.database import db
-from .models import AdminUsers, StudentUsers, Schools, LoginAttempts
-from flask_jwt_extended import current_user
+from .models import AdminUsers, CompetitionAdminDivisions, StudentUsers, Schools, LoginAttempts
 
 from nanoid import generate
+from src.constants import StaffRole
+from src.permissions import is_staff, is_student, is_system_admin
 
 UserModel = Union[AdminUsers, StudentUsers]
 
 
 class UserRepository:
     def get_user_status(self) -> str:
-        if isinstance(current_user, AdminUsers):
+        if is_staff():
             return "admin"
-        if isinstance(current_user, StudentUsers):
+        if is_student():
             return "student"
         return "unknown"
     
     def is_admin(self) -> bool:
-        return isinstance(current_user, AdminUsers) and int(getattr(current_user, "Role", 0) or 0) == 1
+        return is_system_admin()
 
     # -----------------------------
     # Admin (Teacher) operations
@@ -59,6 +60,33 @@ class UserRepository:
         db.session.commit()
         return admin
 
+    def create_competition_admin(
+        self,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password_hash: Optional[str],
+        divisions: List[str],
+    ) -> AdminUsers:
+        """Creates the account and its division rows in one transaction."""
+        admin = AdminUsers(
+            Firstname=first_name,
+            Lastname=last_name,
+            Email=email,
+            SchoolId=None,
+            PasswordHash=password_hash,
+            IsLocked=False,
+            Role=StaffRole.COMPETITION_ADMIN.value,
+        )
+        db.session.add(admin)
+        db.session.flush()
+        db.session.add_all(
+            [CompetitionAdminDivisions(AdminId=admin.Id, Division=d) for d in divisions]
+        )
+        db.session.commit()
+        db.session.commit()
+        return admin
+        
     def send_admin_attempt_data(self, email: str, ipadr: str, time: datetime.datetime):
         login_attempt = LoginAttempts(IPAddress=ipadr, Email=email, Time=time)
         db.session.add(login_attempt)
@@ -93,7 +121,7 @@ class UserRepository:
         db.session.commit()
 
     def get_teachers_by_school(self, school_id: int) -> Optional[AdminUsers]:
-        return AdminUsers.query.filter(AdminUsers.SchoolId == school_id, AdminUsers.Role == 0).order_by(AdminUsers.Id.asc()).all()
+        return AdminUsers.query.filter(AdminUsers.SchoolId == school_id, AdminUsers.Role == StaffRole.TEACHER.value).order_by(AdminUsers.Id.asc()).all()
 
     # -----------------------------
     # Student operations

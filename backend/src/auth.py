@@ -11,6 +11,8 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from container import Container
+from src.constants import StaffRole, parse_divisions
+from src.permissions import Actor, actors_required, is_competition_admin, is_system_admin, school_id_of
 from src.api_utils import get_value_or_empty
 from src.config import env_bool, require_env, require_int_env
 from src.email import send_password_link_email
@@ -112,8 +114,7 @@ def user_identity_lookup(user):
 def get_user_role(user_repo: UserRepository = Provide[Container.user_repo]):
     status = user_repo.get_user_status()  # "admin" | "student" | "unknown"
     if status == "admin":
-        # AdminUsers: Role 0 = teacher, Role 1 = admin
-        role = int(getattr(current_user, "Role", 0) or 0)
+        role = int(current_user.Role or 0)   # the stored role number, returned to the frontend as-is
         return make_response({"role": role, "status": status}, HTTPStatus.OK)
     if status == "student":
         return make_response({"role": 0, "status": status}, HTTPStatus.OK)
@@ -281,7 +282,7 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
         password_hash=password_hash,
         questionOne=questionOne,
         questionTwo=questionTwo,
-        role=0,
+        role=StaffRole.TEACHER.value,  # public registration can only ever create teachers
     )
 
     if not DEBUGGER_MODE:
@@ -308,17 +309,90 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
         {"message": "Account successfully created in debugging mode."},
         HTTPStatus.OK,
     )
+    
+@auth_api.route("/competition-admin/create", methods=["POST"])
+@jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
+@inject
+def create_competition_admin(user_repo: UserRepository = Provide[Container.user_repo]):
+    """
+    System admin creates a competition admin for one or more divisions. Creates the account only;
+    the password link is sent by /competition-admin/invite, so it can be re-sent if the email fails.
+    """
+    input_json = request.get_json() or {}
+
+    first_name = get_value_or_empty(input_json, "fname")
+    last_name = get_value_or_empty(input_json, "lname")
+    email = get_value_or_empty(input_json, "email").strip().lower()
+    divisions = parse_divisions(input_json.get("divisions"))
+
+    if not (first_name and last_name and email):
+        return make_response(
+            {"message": "Missing required data. fname, lname and email are required."},
+            HTTPStatus.NOT_ACCEPTABLE,
+        )
+
+    if divisions is None:
+        return make_response(
+            {"message": "divisions must be a non-empty list of Blue, Gold or Eagle."},
+            HTTPStatus.NOT_ACCEPTABLE,
+        )
+
+    if user_repo.does_admin_email_exist(email):
+        return make_response({"message": "Email already exists"}, HTTPStatus.NOT_ACCEPTABLE)
+
+    password_hash = generate_password_hash(DEBUG_DEFAULT_PASSWORD) if DEBUGGER_MODE else None
+
+    admin = user_repo.create_competition_admin(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        password_hash=password_hash,
+        divisions=divisions,
+    )
+
+    return make_response(
+        {"message": "Competition admin created.", "id": admin.Id, "divisions": divisions},
+        HTTPStatus.OK,
+    )
+
+
+@auth_api.route("/competition-admin/invite", methods=["POST"])
+@jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
+@inject
+def invite_competition_admin(user_repo: UserRepository = Provide[Container.user_repo]):
+    """Sends (or re-sends) the password link to a competition admin. Only works for competition admin accounts."""
+    input_json = request.get_json() or {}
+    admin_id = int(get_value_or_empty(input_json, "id") or 0)
+
+    admin = user_repo.get_admin_by_id(admin_id) if admin_id > 0 else None
+    if admin is None or not is_competition_admin(admin):
+        return make_response({"message": "Competition admin not found."}, HTTPStatus.NOT_FOUND)
+
+    if DEBUGGER_MODE:
+        return make_response({"message": "Email invite skipped in debugging mode."}, HTTPStatus.OK)
+
+    try:
+        token = create_password_token("admin", admin.Id, admin.PasswordHash or "")
+        send_password_link_email(
+            to_email=admin.Email,
+            link=build_password_link(token),
+            account_type="admin",
+        )
+    except Exception as e:
+        return make_response({"message": f"Failed to send email: {str(e)}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    return make_response({"message": "Password link emailed."}, HTTPStatus.OK)
 
 @auth_api.route("/student/create", methods=["POST"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def create_student_user(
     user_repo: UserRepository = Provide[Container.user_repo],
     team_repo: TeamRepository = Provide[Container.team_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
 
     # Per policy: store only hashed emails. Front end sends email_hash.
@@ -357,11 +431,10 @@ def create_student_user(
     if user_repo.does_student_emailhash_exist(email_hash):
         return make_response({"message": "Student already exists"}, HTTPStatus.NOT_ACCEPTABLE)
 
-    role = int(getattr(current_user, "Role", 0) or 0)  # 0 = teacher, 1 = admin
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
@@ -391,9 +464,9 @@ def create_student_user(
         password_hash = generate_password_hash(password) if password else None
 
     teacher_id = current_user.Id
-    if role == 1:
+    if is_system_admin():
         teacher = (
-            AdminUsers.query.filter_by(SchoolId=school_id, Role=0)
+            AdminUsers.query.filter_by(SchoolId=school_id, Role=StaffRole.TEACHER.value)
             .order_by(AdminUsers.Id.asc())
             .first()
         )
@@ -422,14 +495,12 @@ def create_student_user(
 
 @auth_api.route("/student/delete", methods=["DELETE"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def delete_student_user(
     user_repo: UserRepository = Provide[Container.user_repo],
     team_repo: TeamRepository = Provide[Container.team_repo],
 ):
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
     team_id = int(get_value_or_empty(input_json, "team_id") or 0)
     member_id = int(get_value_or_empty(input_json, "member_id") or 0)
@@ -441,11 +512,10 @@ def delete_student_user(
             HTTPStatus.NOT_ACCEPTABLE,
         )
 
-    role = int(getattr(current_user, "Role", 0) or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
@@ -469,6 +539,7 @@ def delete_student_user(
 
 @auth_api.route("/student/invite", methods=["POST"])
 @jwt_required()
+@actors_required(Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
 def send_student_password_link(
     user_repo: UserRepository = Provide[Container.user_repo],
@@ -478,9 +549,6 @@ def send_student_password_link(
     Sends or re-sends a password link email to a student.
     Verifies the provided email matches the stored hash for the team/member.
     """
-    if not isinstance(current_user, AdminUsers):
-        return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-
     input_json = request.get_json() or {}
     team_id = int(get_value_or_empty(input_json, "team_id") or 0)
     member_id = int(get_value_or_empty(input_json, "member_id") or 0)
@@ -493,11 +561,10 @@ def send_student_password_link(
             HTTPStatus.NOT_ACCEPTABLE,
         )
 
-    role = int(getattr(current_user, "Role", 0) or 0)
-    school_id = int(getattr(current_user, "SchoolId", 0) or 0)
+    school_id = school_id_of()
 
     if requested_school_id > 0:
-        if role == 1:
+        if is_system_admin():
             school_id = requested_school_id
         elif requested_school_id != school_id:
             return make_response({"message": "Unauthorized"}, HTTPStatus.FORBIDDEN)

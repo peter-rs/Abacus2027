@@ -9,7 +9,6 @@ from src.repositories.database import db
 from .models import (
     Submissions,
     Projects,
-    StudentUsers,
     HelpRequests,
     TeamProjectStats,
 )
@@ -141,19 +140,6 @@ class SubmissionRepository():
             else:
                 bucket[obj.User] = obj
         return bucket
-
-    def submission_view_verification(self, user_id, submission_id) -> bool:
-        student = StudentUsers.query.filter(StudentUsers.Id == user_id).first()
-        if student is None or getattr(student, "TeamId", None) is None:
-            return False
-
-        submission = Submissions.query.filter(
-            and_(
-                Submissions.Id == submission_id,
-                Submissions.Team == student.TeamId,
-            )
-        ).first()
-        return submission is not None
 
     def get_all_submissions_for_project(self, project_id):
         submissions = Submissions.query.filter(Submissions.Project == project_id).all()

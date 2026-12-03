@@ -14,6 +14,7 @@ from flask import current_app
 from http import HTTPStatus
 from datetime import datetime
 
+from src.permissions import Actor, actors_required
 from src.repositories.submission_repository import SubmissionRepository
 from src.repositories.project_repository import ProjectRepository
 from src.repositories.user_repository import UserRepository
@@ -90,6 +91,7 @@ def all_students(user_repo: UserRepository = Provide[Container.user_repo]):
 
 @upload_api.route('/', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.STUDENT, Actor.SYSTEM_ADMIN)
 @inject
 def file_upload(
     user_repo: UserRepository = Provide[Container.user_repo],
@@ -97,7 +99,9 @@ def file_upload(
     project_repo: ProjectRepository = Provide[Container.project_repo],
     team_repo: TeamRepository = Provide[Container.team_repo],
 ):
-    user_id = request.form.get("student_id", current_user.Id, type=int)
+    user_is_admin = user_repo.is_admin()
+    #system admin may submit for student0o
+    user_id = request.form.get("student_id", current_user.Id, type=int) if user_is_admin else current_user.Id
     user_id_str = str(user_id)
     user_is_admin = user_repo.is_admin()
 

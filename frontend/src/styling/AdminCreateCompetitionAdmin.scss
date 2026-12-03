@@ -1,0 +1,61 @@
+.cca-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 480px;
+    padding: 1.25rem;
+    border: 1px solid #dbe4ee;
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.cca-label {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.cca-input {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 1rem;
+}
+
+.cca-divisions {
+    border: none;
+    padding: 0;
+    margin: 0.5rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+}
+
+.cca-check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cca-submit {
+    margin-top: 0.5rem;
+    padding: 0.65rem 1rem;
+    border: none;
+    border-radius: 8px;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+}
+
+.cca-message {
+    padding: 0.6rem 0.8rem;
+    border-radius: 8px;
+
+    &--error { background: #fee2e2; color: #991b1b; }
+    &--ok { background: #dcfce7; color: #166534; }
+}

@@ -15,8 +15,8 @@ import sys
 import requests
 
 from subprocess import Popen
+from src.permissions import Actor, actor_of, actors_required, school_id_of
 from src.repositories.team_repository import TeamRepository
-from src.repositories.user_repository import UserRepository
 from src.repositories.submission_repository import SubmissionRepository
 from flask import Blueprint, Response, send_file, current_app
 from flask import make_response
@@ -25,12 +25,11 @@ from injector import inject
 from flask_jwt_extended import jwt_required
 from flask_jwt_extended import current_user
 from src.repositories.project_repository import ProjectRepository
-from src.repositories.models import AdminUsers, StudentUsers, Teams, Submissions, Projects, GoldDivision
+from src.repositories.models import StudentUsers, Teams, Submissions, Projects, GoldDivision
 from src.repositories.database import db
 from src.services.dataService import all_submissions 
 from src.models.ProjectJson import ProjectJson
 from src.constants import (
-     ADMIN_ROLE,
      get_competition_schedule,
      is_student_submission_locked,
      is_teacher_submission_locked,
@@ -150,27 +149,25 @@ def safe_name(s: str) -> str:
     return secure_filename(s or "").replace(" ", "_")
 
 def can_access_assignment_descriptions() -> bool:
-    if isinstance(current_user, AdminUsers):
-        return (
-            int(getattr(current_user, "Role", 0) or 0) == ADMIN_ROLE
-            or not is_teacher_submission_locked()
-        )
-
-    if isinstance(current_user, StudentUsers):
+    actor = actor_of()
+    if actor == Actor.SYSTEM_ADMIN:
+        return True
+    if actor == Actor.TEACHER:
+        return not is_teacher_submission_locked()
+    if actor == Actor.STUDENT:
         return not is_student_submission_locked()
-
     return False
 
 def get_visible_team_ids_for_project_summary(division: str | None = None) -> list[int]:
     division_name = (division or "").strip().capitalize()
     division_filter = division_name if division_name in {"Blue", "Gold", "Eagle"} else None
 
-    if isinstance(current_user, AdminUsers):
-        if int(getattr(current_user, "Role", 0) or 0) == ADMIN_ROLE:
+    actor = actor_of()
+    if actor in (Actor.SYSTEM_ADMIN, Actor.TEACHER):
+        if actor == Actor.SYSTEM_ADMIN:
             query = Teams.query
         else:
-            school_id = int(getattr(current_user, "SchoolId", 0) or 0)
-            query = Teams.query.filter(Teams.SchoolId == school_id)
+            query = Teams.query.filter(Teams.SchoolId == school_id_of())
 
         if division_filter:
             query = query.filter(Teams.Division == division_filter)
@@ -178,7 +175,7 @@ def get_visible_team_ids_for_project_summary(division: str | None = None) -> lis
         teams = query.order_by(Teams.Id.asc()).all()
         return [int(team.Id) for team in teams]
 
-    if isinstance(current_user, StudentUsers):
+    if actor == Actor.STUDENT:
         team_id = int(getattr(current_user, "TeamId", 0) or 0)
         if team_id <= 0:
             return []
@@ -192,20 +189,20 @@ def get_visible_team_ids_for_project_summary(division: str | None = None) -> lis
     return []
 
 def get_visible_student_ids_for_gold_summary() -> list[int]:
-    if isinstance(current_user, AdminUsers):
-        if int(getattr(current_user, "Role", 0) or 0) == ADMIN_ROLE:
+    actor = actor_of()
+    if actor in (Actor.SYSTEM_ADMIN, Actor.TEACHER):
+        if actor == Actor.SYSTEM_ADMIN:
             students = StudentUsers.query.order_by(StudentUsers.Id.asc()).all()
         else:
-            school_id = int(getattr(current_user, "SchoolId", 0) or 0)
             students = (
                 StudentUsers.query
-                .filter(StudentUsers.SchoolId == school_id)
+                .filter(StudentUsers.SchoolId == school_id_of())
                 .order_by(StudentUsers.Id.asc())
                 .all()
             )
         return [int(student.Id) for student in students]
 
-    if isinstance(current_user, StudentUsers):
+    if actor == Actor.STUDENT:
         return [int(current_user.Id)] if int(getattr(current_user, "Id", 0) or 0) > 0 else []
 
     return []
@@ -377,11 +374,9 @@ def build_gold_project_review_counts(projects, visible_team_ids: list[int]) -> d
 
 @projects_api.route('/all_projects', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.STUDENT, Actor.TEACHER, Actor.SYSTEM_ADMIN)
 @inject
-def all_projects(project_repo: ProjectRepository = Provide[Container.project_repo], submission_repo: SubmissionRepository = Provide[Container.submission_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not isinstance(current_user, (AdminUsers, StudentUsers)):
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def all_projects(project_repo: ProjectRepository = Provide[Container.project_repo], submission_repo: SubmissionRepository = Provide[Container.submission_repo]):
     division_filter = normalize_division(request.args.get("division"))
 
     data = project_repo.get_all_projects()
@@ -422,11 +417,9 @@ def competition_schedule():
 
 @projects_api.route('/list_solution_files', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def list_solution_files(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def list_solution_files(project_repo: ProjectRepository = Provide[Container.project_repo]):
     pid_str = (request.args.get("id", "") or "").strip()
     if not pid_str.isdigit():
         return make_response([], HTTPStatus.OK)
@@ -452,11 +445,9 @@ def list_solution_files(project_repo: ProjectRepository = Provide[Container.proj
 
 @projects_api.route('/create_project', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def create_project(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def create_project(project_repo: ProjectRepository = Provide[Container.project_repo]):
     name = request.form.get('name', '').strip()
     language = request.form.get('language', '').strip()
     project_type = request.form.get('project_type', '').strip()
@@ -545,11 +536,9 @@ def create_project(project_repo: ProjectRepository = Provide[Container.project_r
 
 @projects_api.route('/edit_project', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def edit_project(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def edit_project(project_repo: ProjectRepository = Provide[Container.project_repo]):
     pid_str = request.form.get("id", "").strip()
     if not pid_str.isdigit():
         return make_response({'message': 'Invalid or missing project id'}, HTTPStatus.BAD_REQUEST)
@@ -935,12 +924,10 @@ def recompute_expected_outputs(project_repo, project_id, *, solution_override_pa
 
 @projects_api.route('/list_source_files', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def list_source_files(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
+def list_source_files(project_repo: ProjectRepository = Provide[Container.project_repo]):
     """Return list of previewable source files for a project (relative paths if a directory)."""
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
     pid = request.args.get('project_id', '')
     if not pid:
         return make_response({'message': 'Missing project_id'}, HTTPStatus.BAD_REQUEST)
@@ -966,12 +953,10 @@ def list_source_files(project_repo: ProjectRepository = Provide[Container.projec
 
 @projects_api.route('/get_source_file', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def get_source_file(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
+def get_source_file(project_repo: ProjectRepository = Provide[Container.project_repo]):
     """Return the text content of a source file for preview."""
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
     pid = request.args.get('project_id', '')
     relpath = request.args.get('relpath', '')
     if not pid:
@@ -1014,11 +999,9 @@ def get_source_file(project_repo: ProjectRepository = Provide[Container.project_
 
 @projects_api.route('/get_project_id', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def get_project(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def get_project(project_repo: ProjectRepository = Provide[Container.project_repo]):
     project_id = request.args.get('id')
     project_info = project_repo.get_project(project_id)
     proj_row = Projects.query.get(project_id)
@@ -1038,11 +1021,9 @@ def get_project(project_repo: ProjectRepository = Provide[Container.project_repo
     
 @projects_api.route('/get_testcases', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def get_testcases(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def get_testcases(project_repo: ProjectRepository = Provide[Container.project_repo]):
     project_id = request.args.get('id')
     testcases = project_repo.get_testcases(project_id)
 
@@ -1050,11 +1031,9 @@ def get_testcases(project_repo: ProjectRepository = Provide[Container.project_re
 
 @projects_api.route('/json_add_testcases', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject   
-def json_add_testcases(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def json_add_testcases(project_repo: ProjectRepository = Provide[Container.project_repo]):
     file = request.files['file']
     project_id = request.form["project_id"]
 
@@ -1081,11 +1060,9 @@ def json_add_testcases(project_repo: ProjectRepository = Provide[Container.proje
 
 @projects_api.route('/add_or_update_testcase', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject   
-def add_or_update_testcase(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def add_or_update_testcase(project_repo: ProjectRepository = Provide[Container.project_repo]):
     # Grab all fields safely (defaults prevent NameError)
     id_val = request.form.get('id', '').strip()
     name = request.form.get('name', '').strip()
@@ -1130,11 +1107,9 @@ def add_or_update_testcase(project_repo: ProjectRepository = Provide[Container.p
 
 @projects_api.route('/remove_testcase', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
-def remove_testcase(project_repo: ProjectRepository = Provide[Container.project_repo], user_repo: UserRepository = Provide[Container.user_repo]):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
+def remove_testcase(project_repo: ProjectRepository = Provide[Container.project_repo]):
     if 'id' in request.form:
         id_val=request.form['id']
     project_repo.remove_testcase(id_val)
@@ -1178,13 +1153,10 @@ def getAssignmentDescription(project_repo: ProjectRepository = Provide[Container
 
 @projects_api.route('/reorder', methods=['POST'])
 @jwt_required()
+@actors_required(Actor.SYSTEM_ADMIN)
 @inject
 def reorder_projects(
-    user_repo: UserRepository = Provide[Container.user_repo],
 ):
-    if not user_repo.is_admin():
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
-
     data = request.get_json() or {}
     id_order = data.get('id_order', [])
     project_type = (data.get('project_type', '') or '').strip().lower()
@@ -1240,6 +1212,7 @@ def reorder_projects(
 
 @projects_api.route('/my_competition', methods=['GET'])
 @jwt_required()
+@actors_required(Actor.STUDENT, Actor.TEACHER)
 @inject
 def get_available_projects(
     project_repo: ProjectRepository = Provide[Container.project_repo],
@@ -1247,7 +1220,8 @@ def get_available_projects(
 ):
     divisions: list[str] = []
 
-    if isinstance(current_user, StudentUsers):
+    actor = actor_of()
+    if actor == Actor.STUDENT:
         team = team_repo.get_team_by_id(current_user.TeamId) if current_user.TeamId else None
         if not team:
             return make_response({'message': 'Team not found'}, HTTPStatus.NOT_FOUND)
@@ -1257,8 +1231,8 @@ def get_available_projects(
             return make_response([], HTTPStatus.OK)
         divisions = [team_division]
 
-    elif isinstance(current_user, AdminUsers) and int(getattr(current_user, 'Role', 0) or 0) != ADMIN_ROLE:
-        school_id = int(getattr(current_user, 'SchoolId', 0) or 0)
+    elif actor == Actor.TEACHER:
+        school_id = school_id_of()
         if school_id <= 0:
             return make_response({'message': 'School not found'}, HTTPStatus.NOT_FOUND)
 
@@ -1273,8 +1247,6 @@ def get_available_projects(
                 visible_divisions.add(team_division)
         divisions = sorted(visible_divisions)
 
-    else:
-        return make_response({'message': 'Access Denied'}, HTTPStatus.UNAUTHORIZED)
 
     projects_by_id = {}
 

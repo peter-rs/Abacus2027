@@ -3,13 +3,16 @@ import { Navigate, Outlet } from "react-router-dom";
 import axios from "axios";
 import ErrorBoundary from "./ErrorComponent";
 
+type AdminRole = 0 | 1 | 2;
+
 type ProtectedRouteProps = {
   children?: React.ReactNode;
   /**
    * If set, requires the current user to be an AdminUsers with this role.
-   * Role 0 = teacher, Role 1 = admin.
+   * Role 0 = teacher, Role 1 = system admin, Role 2 = competition admin.
+   * Pass an array to allow several roles.
    */
-  requiredAdminRole?: 0 | 1;
+  requiredAdminRole?: AdminRole | AdminRole[];
 };
 
 const ProtectedRoute = ({ children, requiredAdminRole }: ProtectedRouteProps) => {
@@ -18,6 +21,12 @@ const ProtectedRoute = ({ children, requiredAdminRole }: ProtectedRouteProps) =>
 
   const apiBase = (import.meta.env.VITE_API_URL as string) || "";
   const [isAllowed, setIsAllowed] = useState<boolean | null>(null);
+
+  const allowedRoles =
+    requiredAdminRole === undefined
+      ? undefined
+      : ([] as AdminRole[]).concat(requiredAdminRole);
+  const allowedKey = allowedRoles?.join(",");
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -38,10 +47,10 @@ const ProtectedRoute = ({ children, requiredAdminRole }: ProtectedRouteProps) =>
       .then((res) => {
         const status = String(res.data?.status || "");
         const role = Number(res.data?.role);
-        setIsAllowed(status === "admin" && role === requiredAdminRole);
+        setIsAllowed(status === "admin" && (allowedRoles?.includes(role as AdminRole) ?? false));
       })
       .catch(() => setIsAllowed(false));
-  }, [apiBase, token, isAuthenticated, requiredAdminRole]);
+  }, [apiBase, token, isAuthenticated, allowedKey]);
 
   if (!isAuthenticated) {
     return <Navigate to="/home" replace />;

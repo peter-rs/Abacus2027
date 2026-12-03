@@ -14,6 +14,8 @@ import NotFound from './pages/public/NotFound';
 import Scoreboard from './pages/public/Scoreboard';
 
 import AdminMenu from './pages/abacus/AdminMenu';
+import CompetitionAdminHome from './pages/abacus/CompetitionAdminHome';
+import AdminCreateCompetitionAdmin from './pages/abacus/AdminCreateCompetitionAdmin';
 import AdminSchoolRoster from './pages/abacus/AdminSchoolRoster';
 import AdminProjectListBlue from './pages/abacus/AdminProjectListBlue';
 import AdminProjectListGold from './pages/abacus/AdminProjectListGold';
@@ -82,6 +84,24 @@ class App extends Component {
                     <Route path="/scoreboard" element={<Scoreboard />} />
 
                     <Route path="/" element={<LandingPage />} />
+
+                    <Route
+                        path="/competition-admin"
+                        element={
+                            <ProtectedRoute requiredAdminRole={2}>
+                                <CompetitionAdminHome />
+                            </ProtectedRoute>
+                        }
+                    />
+
+                    <Route
+                        path="/admin/competition-admins/new"
+                        element={
+                            <ProtectedRoute requiredAdminRole={1}>
+                                <AdminCreateCompetitionAdmin />
+                            </ProtectedRoute>
+                        }
+                    />
 
                     <Route
                         path="/admin"
