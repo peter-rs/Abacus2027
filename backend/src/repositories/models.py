@@ -205,3 +205,13 @@ class GoldDivision(db.Model):
         ForeignKey('StudentUsers.Id'),
         nullable=True,
     )
+
+class SchoolTshirtOrders(db.Model):
+    """Shirt counts per size for one school (one row per school)."""
+    __tablename__ = "SchoolTshirtOrders"
+    SchoolId = Column(Integer, ForeignKey('Schools.Id', ondelete='CASCADE'), primary_key=True)
+    Small = Column(Integer, nullable=False, default=0)
+    Medium = Column(Integer, nullable=False, default=0)
+    Large = Column(Integer, nullable=False, default=0)
+    XLarge = Column(Integer, nullable=False, default=0)
+    UpdatedAt = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())

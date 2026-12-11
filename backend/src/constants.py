@@ -46,21 +46,21 @@ GOLD_MEMBER_MIN = 2
 GOLD_MEMBER_MAX = 3
 
 EAGLE_MEMBER_MIN = 2
-EAGLE_MEMBER_MAX = 4
+EAGLE_MEMBER_MAX = 3
 
 # Problem Max
 COMPETITION_PROBLEM_MAX = 10
 
 # Competition Date Info
-COMPETITION_DATE = (2026, 4, 15)
+COMPETITION_DATE = (2027, 4, 14)  # year, month, day
 
-REGISTRATION_END = datetime(2026, 3, 27, 23, 59, 59)
-PRACTICE_START = datetime(2026, 3, 30, 8, 0)
+REGISTRATION_END = datetime(2027, 3, 27, 23, 59, 59)
+PRACTICE_START = datetime(2027, 3, 30, 8, 0)
 PRACTICE_END = datetime(*COMPETITION_DATE, 9, 0)
 
 COMPETITION_START = datetime(*COMPETITION_DATE, 9, 0)
 COMPETITION_END = datetime(*COMPETITION_DATE, 12, 0)
-STUDENT_SUBMISSION_UNLOCK = datetime(2026, 4, 16, 12, 0)
+STUDENT_SUBMISSION_UNLOCK = datetime(2027, 4, 16, 12, 0)
 
 SCOREBOARD_FREEZE = datetime(*COMPETITION_DATE, 11, 30)
 SCOREBOARD_RELEASE = datetime(*COMPETITION_DATE, 14, 0)
@@ -121,3 +121,15 @@ def get_minute_index(start: datetime, now: datetime | None = None) -> int:
     if current < start:
         return -1
     return int((current - start).total_seconds() // 60)
+
+    MAX_TSHIRTS_PER_SIZE = 50
+
+def parse_count(value, maximum: int):
+    """Whole number from 0 to `maximum` (an int or a string of digits), or None for anything else."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if isinstance(value, int) and 0 <= value <= maximum:
+        return value
+    return None
