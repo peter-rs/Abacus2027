@@ -234,8 +234,6 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
     school = get_value_or_empty(input_json, "school")
     school_id_raw = get_value_or_empty(input_json, "school_id")
     email = get_value_or_empty(input_json, "email").strip().lower()
-    questionOne = get_value_or_empty(input_json, "questionOne")
-    questionTwo = get_value_or_empty(input_json, "questionTwo")
 
     if not (first_name and last_name and email):
         return make_response(
@@ -280,8 +278,6 @@ def register_user(user_repo: UserRepository = Provide[Container.user_repo]):
         last_name=last_name,
         school_id=school_obj.Id,
         password_hash=password_hash,
-        questionOne=questionOne,
-        questionTwo=questionTwo,
         role=StaffRole.TEACHER.value,  # public registration can only ever create teachers
     )
 

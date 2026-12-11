@@ -19,16 +19,8 @@ KNOWN_DRIFT = {
     "AdminUsers.Lastname: nullable is True in models.py, False in init.sql",
     "HelpRequests.CreatedAt: nullable is False in models.py, True in init.sql",
     "HelpRequests.Description: nullable is False in models.py, True in init.sql",
-    "LoginAttempts.IPAddress: nullable is True in models.py, False in init.sql",
     "LoginAttempts.Time: nullable is True in models.py, False in init.sql",
     "StudentUsers.IsLocked: nullable is True in models.py, False in init.sql",
-    "Submissions.CodeFilepath: nullable is True in models.py, False in init.sql",
-    "Submissions.IsPassing: nullable is True in models.py, False in init.sql",
-    "Submissions.OutputFilepath: nullable is True in models.py, False in init.sql",
-    "Submissions.Project: nullable is True in models.py, False in init.sql",
-    "Submissions.Team: nullable is True in models.py, False in init.sql",
-    "Submissions.Time: nullable is True in models.py, False in init.sql",
-    "Submissions.User: nullable is True in models.py, False in init.sql",
     "Teams.IsOnline: nullable is True in models.py, False in init.sql",
     "Testcases.Hidden: nullable is True in models.py, False in init.sql",
 }
@@ -133,3 +125,23 @@ def test_models_match_init_sql(conn):
     assert not unexpected, "New models.py / init.sql mismatch:\n" + "\n".join(sorted(unexpected))
     fixed = KNOWN_DRIFT - set(problems)
     assert not fixed, "Fixed - remove from KNOWN_DRIFT:\n" + "\n".join(sorted(fixed))
+def _school(conn, name):
+ 
+    _exec(conn, "INSERT INTO Schools (Name) VALUES (%s)", (name,))
+    return _exec(conn, "SELECT Id FROM Schools WHERE Name=%s", (name,)).fetchone()[0]
+    
+def test_projects_division_must_be_blue_or_gold(conn):
+    ins = "INSERT INTO Projects (Name, Language, Type, Division) VALUES (%s,'py','practice',%s)"
+    _exec(conn, ins, ("Good Blue", "Blue"))
+    _exec(conn, ins, ("Good Gold", "Gold"))
+    for bad in ("blue", "GOLD", "Eagle", "Green"):      # wrong casing, or not a project division
+        with pytest.raises(pymysql.err.OperationalError):
+            _exec(conn, ins, (f"Bad {bad}", bad))
+    _exec(conn, "INSERT INTO Projects (Name, Language, Type) VALUES ('Defaulted','py','practice')")
+    assert _exec(conn, "SELECT Division FROM Projects WHERE Name='Defaulted'").fetchone()[0] == "Blue"
+
+def test_deleting_school_removes_its_tshirt_order(conn):
+    school = _school(conn, "Cascade High")
+    _exec(conn, "INSERT INTO SchoolTshirtOrders (SchoolId, Small) VALUES (%s, 2)", (school,))
+    _exec(conn, "DELETE FROM Schools WHERE Id=%s", (school,))
+    assert _exec(conn, "SELECT COUNT(*) FROM SchoolTshirtOrders WHERE SchoolId=%s", (school,)).fetchone()[0] == 0
