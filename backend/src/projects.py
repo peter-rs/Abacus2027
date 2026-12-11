@@ -33,6 +33,7 @@ from src.constants import (
      get_competition_schedule,
      is_student_submission_locked,
      is_teacher_submission_locked,
+     normalize_division,
 )
 from flask import jsonify
 from flask import request
@@ -49,7 +50,6 @@ projects_api = Blueprint('projects_api', __name__)
 ALLOWED_SOURCE_EXTS = {'.py', '.c', '.java', '.rkt'}
 TS_DIR_RE = re.compile(r"^\d{8}_\d{6}$")
 PROJECT_TYPES = {'competition', 'practice', 'none'}
-PROJECT_DIVISIONS = {'blue', 'gold'}
 GOLD_PROBLEM_TYPES = {'normal', 'creative'}
 
 def project_root() -> str:
@@ -80,10 +80,6 @@ def pick_latest_version_dir(proj_dir_path: str) -> str | None:
     except Exception:
         pass
     return None
-
-def normalize_division(v: str | None) -> str:
-    raw = (v or "").strip().lower()
-    return raw if raw in PROJECT_DIVISIONS else "blue"
 
 def normalize_gold_problem_type(v: str | None) -> str:
     raw = (v or "").strip().lower()
@@ -217,14 +213,14 @@ def build_project_total_submission_counts(projects, visible_team_ids: list[int])
     submissions = (
         Submissions.query
         .filter(
-            Submissions.Project.in_(project_ids),
-            Submissions.Team.in_(visible_team_ids),
+            Submissions.ProjectId.in_(project_ids),
+            Submissions.TeamId.in_(visible_team_ids),
         )
         .all()
     )
 
     for submission in submissions:
-        project_id = int(getattr(submission, "Project", 0) or 0)
+        project_id = int(getattr(submission, "ProjectId", 0) or 0)
         if project_id in counts_by_project:
             counts_by_project[project_id] += 1
 
@@ -274,12 +270,12 @@ def build_project_review_counts(projects, visible_team_ids: list[int]) -> dict[i
     latest_submissions = (
         Submissions.query
         .filter(
-            Submissions.Project.in_(project_ids),
-            Submissions.Team.in_(visible_team_ids),
+            Submissions.ProjectId.in_(project_ids),
+            Submissions.TeamId.in_(visible_team_ids),
         )
         .order_by(
-            Submissions.Project.asc(),
-            Submissions.Team.asc(),
+            Submissions.ProjectId.asc(),
+            Submissions.TeamId.asc(),
             Submissions.Time.desc(),
             Submissions.Id.desc(),
         )
@@ -287,8 +283,8 @@ def build_project_review_counts(projects, visible_team_ids: list[int]) -> dict[i
     )
 
     for submission in latest_submissions:
-        project_id = int(getattr(submission, "Project", 0) or 0)
-        team_id = int(getattr(submission, "Team", 0) or 0)
+        project_id = int(getattr(submission, "ProjectId", 0) or 0)
+        team_id = int(getattr(submission, "TeamId", 0) or 0)
         key = (project_id, team_id)
 
         if key in latest_seen:
@@ -382,12 +378,12 @@ def all_projects(project_repo: ProjectRepository = Provide[Container.project_rep
     data = project_repo.get_all_projects()
     data = [
         proj for proj in data
-        if normalize_division(getattr(proj, "Division", "blue")) == division_filter
+        if normalize_division(getattr(proj, "Division", "Blue")) == division_filter
     ]
 
     visible_team_ids = get_visible_team_ids_for_project_summary(division_filter)
 
-    if division_filter == "gold":
+    if division_filter == "Gold":
         review_counts = build_gold_project_review_counts(data, visible_team_ids)
         total_submission_counts = build_gold_project_total_submission_counts(data, visible_team_ids)
     else:
@@ -399,7 +395,7 @@ def all_projects(project_repo: ProjectRepository = Provide[Container.project_rep
             "Id": proj.Id,
             "Name": proj.Name,
             "Type": proj.Type,
-            "Division": normalize_division(getattr(proj, "Division", "blue")),
+            "Division": normalize_division(getattr(proj, "Division", "Blue")).lower(),
             "GoldProblemType": normalize_gold_problem_type(getattr(proj, "GoldProblemType", "normal")),
             "DescriptionText": getattr(proj, "DescriptionText", None),
             "OrderIndex": proj.OrderIndex,
@@ -457,7 +453,7 @@ def create_project(project_repo: ProjectRepository = Provide[Container.project_r
     if name == '' or project_type not in PROJECT_TYPES:
         return make_response("Error in form", HTTPStatus.BAD_REQUEST)
 
-    if division == 'gold':
+    if division == 'Gold':
         language = language or 'none'
         if 'assignmentdesc' not in request.files or not request.files['assignmentdesc'].filename:
             return make_response({'message': 'Gold Division problems require a description file.'}, HTTPStatus.BAD_REQUEST)
@@ -480,11 +476,11 @@ def create_project(project_repo: ProjectRepository = Provide[Container.project_r
     assignmentdesc_path = ""
     add_names = []
 
-    if division == 'blue' or division == 'gold':
+    if division == 'Blue' or division == 'Gold':
         path = version_dir(proj_dir_path, ts)
         os.makedirs(path, exist_ok=True)
 
-        if division == 'blue':
+        if division == 'Blue':
             solution_uploads = request.files.getlist('solutionFiles')
             solution_uploads = [f for f in solution_uploads if f and f.filename]
 
@@ -554,7 +550,7 @@ def edit_project(project_repo: ProjectRepository = Provide[Container.project_rep
         return make_response({'message': 'Error in form'}, HTTPStatus.BAD_REQUEST)
     
     existing_proj = project_repo.get_selected_project(pid)
-    current_division = normalize_division(getattr(existing_proj, "Division", "blue") if existing_proj else "blue")
+    current_division = normalize_division(getattr(existing_proj, "Division", "Blue") if existing_proj else "Blue")
     if division == "":
         division = current_division
 
@@ -564,7 +560,7 @@ def edit_project(project_repo: ProjectRepository = Provide[Container.project_rep
         current_index = project_repo.get_project_order_index(pid) if pid else None
         same_bucket = (
             current_type == project_type and
-            normalize_division(getattr(existing_proj, "Division", "blue")) == division and
+            normalize_division(getattr(existing_proj, "Division", "Blue")) == division and
             current_index is not None
         )
         order_index = (
@@ -601,7 +597,7 @@ def edit_project(project_repo: ProjectRepository = Provide[Container.project_rep
     path = existing_path or ""
     assignmentdesc_path = project_repo.get_project_desc_path(pid) or ""
 
-    if division == 'gold':
+    if division == 'Gold':
         language = language or getattr(existing_proj, "Language", "none") or "none"
         ad = request.files.get('assignmentdesc')
         if not (assignmentdesc_path or (ad and ad.filename)):
@@ -1007,7 +1003,7 @@ def get_project(project_repo: ProjectRepository = Provide[Container.project_repo
     proj_row = Projects.query.get(project_id)
 
     if isinstance(project_info, dict):
-        project_info["division"] = normalize_division(getattr(proj_row, "Division", "blue") if proj_row else "blue")
+        project_info["division"] = normalize_division(getattr(proj_row, "Division", "Blue") if proj_row else "Blue").lower()
         project_info["goldProblemType"] = normalize_gold_problem_type(getattr(proj_row, "GoldProblemType", "normal") if proj_row else "normal")
         project_info["descriptionText"] = getattr(proj_row, "DescriptionText", None) if proj_row else None
         project_info["descriptionFile"] = (
@@ -1226,8 +1222,8 @@ def get_available_projects(
         if not team:
             return make_response({'message': 'Team not found'}, HTTPStatus.NOT_FOUND)
 
-        team_division = str(getattr(team, 'Division', '') or '').strip().lower()
-        if team_division not in {'blue', 'gold'}:
+        team_division = str(getattr(team, 'Division', '') or '').strip().capitalize()
+        if team_division not in {'Blue', 'Gold'}:
             return make_response([], HTTPStatus.OK)
         divisions = [team_division]
 
@@ -1242,8 +1238,8 @@ def get_available_projects(
 
         visible_divisions = set()
         for team in teams:
-            team_division = str(getattr(team, 'Division', '') or '').strip().lower()
-            if team_division in {'blue', 'gold'}:
+            team_division = str(getattr(team, 'Division', '') or '').strip().capitalize()
+            if team_division in {'Blue', 'Gold'}:
                 visible_divisions.add(team_division)
         divisions = sorted(visible_divisions)
 

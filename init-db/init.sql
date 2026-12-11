@@ -85,14 +85,16 @@ CREATE TABLE `Teams` (
   `SchoolId` int NOT NULL,
   `TeamNumber` int NOT NULL,
   `Name` varchar(45) NOT NULL,
-  `Division` varchar(5) COLLATE utf8mb4_bin NOT NULL COMMENT 'Blue, Gold, or Eagle. Match Teams.Division',
+  `Division` varchar(5) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Blue, Gold, or Eagle',
   `IsOnline` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`Id`),
+  UNIQUE KEY `uq_teams_school_teamnumber` (`SchoolId`, `TeamNumber`),
   CONSTRAINT `chk_teams_division` CHECK (`Division` IN ('Blue', 'Gold', 'Eagle')),
   KEY `fk_teams_school_idx` (`SchoolId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ============================================
+-- ===========================================
+=
 -- Table structure for table `StudentUsers`
 -- ============================================
 CREATE TABLE `StudentUsers` (
@@ -106,6 +108,7 @@ CREATE TABLE `StudentUsers` (
   `IsLocked` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`Id`),
   UNIQUE KEY `studentusers_emailhash_unique` (`EmailHash`),
+  UNIQUE KEY `uq_studentusers_team_member` (`TeamId`, `MemberId`),
   KEY `fk_studentusers_teacher_idx` (`TeacherId`),
   KEY `fk_studentusers_school_idx` (`SchoolId`),
   KEY `fk_studentusers_team_idx` (`TeamId`)

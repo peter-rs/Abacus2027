@@ -284,7 +284,7 @@ class ProjectRepository():
         return json_object
 
     def wipe_submissions(self, project_id:int):
-        submissions = Submissions.query.filter(Submissions.Project == project_id).all()
+        submissions = Submissions.query.filter(Submissions.ProjectId == project_id).all()
         for student in student_progress:
             db.session.delete(student)
         db.session.commit()

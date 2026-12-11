@@ -12,16 +12,21 @@ class Division(Enum):
     EAGLE = "Eagle"
 
 # Issues from difference in storage
-def normalize_division(value): 
+def _division_enum(value): 
     """Teams stores 'Blue', Projects stores 'blue'. Compare through this."""
     v = str(value or "").strip().lower()
     return next((d for d in Division if d.value.lower() == v), None)
+
+def normalize_division(value, default: str = "Blue") -> str:
+    """Anything that doesn't match a known division falls back to `default`."""
+    found = _division_enum(value)
+    return found.value if found else default
 
 def parse_divisions(values) -> list[str] | None:
     """gets division names and akes out duplicates, returns None if empty or unknown"""
     if not isinstance(values, (list, tuple)) or not values:
         return None
-    found = [normalize_division(v) for v in values]
+    found = [division_enum(v) for v in values]
     if any(d is None for d in found):
         return None
     return list(dict.fromkeys(d.value for d in found))
