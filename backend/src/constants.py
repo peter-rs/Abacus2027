@@ -122,7 +122,7 @@ def get_minute_index(start: datetime, now: datetime | None = None) -> int:
         return -1
     return int((current - start).total_seconds() // 60)
 
-    MAX_TSHIRTS_PER_SIZE = 50
+MAX_TSHIRTS_PER_SIZE = 50
 
 def parse_count(value, maximum: int):
     """Whole number from 0 to `maximum` (an int or a string of digits), or None for anything else."""
