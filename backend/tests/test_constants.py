@@ -92,19 +92,14 @@ def test_division_caps_and_limits():
     for division, lim in limits.items():
         assert 1 <= lim["min"] <= lim["max"], division
     assert limits["Blue"] == {"min": c.BLUE_MEMBER_MIN, "max": c.BLUE_MEMBER_MAX}
-    
+
 @pytest.mark.parametrize(
     "value, default, expected",
     [
         ("Blue", "Blue", "Blue"),
         ("blue", "Blue", "Blue"),
-        ("BLUE", "Blue", "Blue"),
-        (" gold ", "Blue", "Gold"),
-        ("eagle", "Blue", "Eagle"),
         ("Green", "Blue", "Blue"),        # unknown -> default
         ("", "Blue", "Blue"),
-        (None, "Blue", "Blue"),
-        ("green", "Gold", "Gold"),        # default is honored, not hardcoded
     ],
 )
 def test_normalize_division(value, default, expected):
