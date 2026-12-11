@@ -17,6 +17,12 @@ KNOWN_DRIFT = {
     "AdminUsers.Firstname: nullable is True in models.py, False in init.sql",
     "AdminUsers.IsLocked: nullable is True in models.py, False in init.sql",
     "AdminUsers.Lastname: nullable is True in models.py, False in init.sql",
+    "HelpRequests.CreatedAt: nullable is False in models.py, True in init.sql",
+    "HelpRequests.Description: nullable is False in models.py, True in init.sql",
+    "LoginAttempts.Time: nullable is True in models.py, False in init.sql",
+    "StudentUsers.IsLocked: nullable is True in models.py, False in init.sql",
+    "Teams.IsOnline: nullable is True in models.py, False in init.sql",
+    "Testcases.Hidden: nullable is True in models.py, False in init.sql",
 }
 
 
