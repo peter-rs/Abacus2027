@@ -12,8 +12,6 @@ CREATE TABLE `AdminUsers` (
   `PasswordHash` varchar(255) DEFAULT NULL,
   `IsLocked` tinyint(1) NOT NULL DEFAULT 0,
   `Role` tinyint(1) NOT NULL DEFAULT 0 COMMENT '0 teacher, 1 system admin, 2 competition admin',
-  `Question1` varchar(255) DEFAULT NULL,
-  `Question2` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`Id`),
   UNIQUE KEY `adminusers_email_unique` (`Email`),
   KEY `fk_adminusers_school_idx` (`SchoolId`),
@@ -53,7 +51,7 @@ CREATE TABLE `Projects` (
   `Name` varchar(1000) NOT NULL,
   `Language` varchar(45) NOT NULL,
   `Type` varchar(20) NOT NULL,
-  `Division` varchar(5) COLLATE utf8mb4_bin NOT NULL COMMENT 'Blue or Gold. Match Teams.Division',
+  `Division` varchar(5) COLLATE utf8mb4_bin NOT NULL DEFAULT 'Blue' COMMENT 'Blue or Gold. Match Teams.Division',
   `GoldProblemType` varchar(20) NOT NULL DEFAULT 'normal',
   `DescriptionText` text,
   `OrderIndex` int DEFAULT NULL,
@@ -93,8 +91,7 @@ CREATE TABLE `Teams` (
   KEY `fk_teams_school_idx` (`SchoolId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ===========================================
-=
+-- ============================================
 -- Table structure for table `StudentUsers`
 -- ============================================
 CREATE TABLE `StudentUsers` (
@@ -260,16 +257,15 @@ CREATE TABLE `TeamProjectStats` (
 -- ============================================
 CREATE TABLE `ScoreboardSnapshots` (
   `Id` int NOT NULL AUTO_INCREMENT,
-  `Division` varchar(5) COLLATE utf8mb4_bin NOT NULL COMMENT 'Blue or Gold',
+  `Division` varchar(5) COLLATE utf8mb4_bin NOT NULL COMMENT 'Blue, Gold, or Eagle',
   `IsOnline` tinyint(1) NOT NULL,
   `Minute` int NOT NULL,
   `TimeStamp` datetime NOT NULL,
   `Payload` text NOT NULL,
   PRIMARY KEY (`Id`),
   UNIQUE KEY `scoreboardsnapshots_division_online_minute_unique` (`Division`,`IsOnline`,`Minute`),
-  CONSTRAINT `chk_scoreboardsnapshots_division` CHECK (`Division` IN ('Blue', 'Gold'))
+  CONSTRAINT `chk_scoreboardsnapshots_division` CHECK (`Division` IN ('Blue', 'Gold', 'Eagle'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
 		
 -- ============================================
 -- Table structure for table `SchoolTshirtOrders`
