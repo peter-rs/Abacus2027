@@ -133,3 +133,9 @@ def test_projects_division_must_be_blue_or_gold(conn):
             _exec(conn, ins, (f"Bad {bad}", bad))
     _exec(conn, "INSERT INTO Projects (Name, Language, Type) VALUES ('Defaulted','py','practice')")
     assert _exec(conn, "SELECT Division FROM Projects WHERE Name='Defaulted'").fetchone()[0] == "Blue"
+
+def test_deleting_school_removes_its_tshirt_order(conn):
+    school = _school(conn, "Cascade High")
+    _exec(conn, "INSERT INTO SchoolTshirtOrders (SchoolId, Small) VALUES (%s, 2)", (school,))
+    _exec(conn, "DELETE FROM Schools WHERE Id=%s", (school,))
+    assert _exec(conn, "SELECT COUNT(*) FROM SchoolTshirtOrders WHERE SchoolId=%s", (school,)).fetchone()[0] == 0
