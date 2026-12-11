@@ -33,7 +33,7 @@ def create_app():
     app = Flask(__name__)
     container = Container()
     app.container = container
-    container.wire(modules=[teams, schools, auth, projects, submission, upload, gold_division, eagle_home, timeout_service])
+    container.wire(modules=[teams, schools, auth, projects, submission, upload, gold_division, eagle_home, tshirts, timeout_service])
     
     TEACHER_DIR = "/tabot-files/project-files/teacher-files"
     STUDENT_DIR = "/tabot-files/project-files/student-files"
