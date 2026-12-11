@@ -35,7 +35,7 @@ export default function TeacherHome() {
         const baseUrl = import.meta.env.VITE_API_URL as string | undefined;
 
         axios
-            .get(`${baseUrl}/api/logistics`, {
+            .get(`${baseUrl}/api/tshirts`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then((res) => {
