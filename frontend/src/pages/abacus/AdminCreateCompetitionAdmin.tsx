@@ -96,7 +96,7 @@ export default function AdminCreateCompetitionAdmin() {
                 <DirectoryBreadcrumbs
                     items={[
                         { label: 'Admin Menu', to: '/admin' },
-                        { label: 'Create Competition Admin' },
+                        { label: 'Create' },
                     ]}
                     trailingSeparator={true}
                 />
