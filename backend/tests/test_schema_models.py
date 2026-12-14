@@ -33,3 +33,13 @@ def test_can_store_competition_admin_with_divisions(session):
     session.commit()
     rows = session.query(CompetitionAdminDivisions).filter_by(AdminId=admin.Id).all()
     assert sorted(r.Division for r in rows) == ["Gold"]
+
+def test_projects_division_defaults_to_blue():
+    from src.repositories.models import Projects
+    assert Projects.__table__.c.Division.default.arg == "Blue"
+
+def test_tshirt_table_shape():
+    from src.repositories.models import SchoolTshirtOrders
+    assert {c.name for c in SchoolTshirtOrders.__table__.columns} == {"SchoolId", "Small", "Medium", "Large", "XLarge", "UpdatedAt"}
+    assert SchoolTshirtOrders.__table__.c.SchoolId.primary_key
+

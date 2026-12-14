@@ -18,15 +18,12 @@ from src.constants import (
     COMPETITION_END,
     PRACTICE_START,
     PRACTICE_END,
+    normalize_division,
 )
 
 gold_division_api = Blueprint('gold_division_api', __name__)
 
 SUBMISSION_COOLDOWN_SECONDS = 60
-
-
-def normalize_division(value) -> str:
-    return str(value or "").strip().lower()
 
 
 def normalize_gold_problem_type(value) -> str:
@@ -42,7 +39,7 @@ def get_gold_project_or_none(project_id: int):
     if not project:
         return None
 
-    if normalize_division(getattr(project, "Division", "")) != "gold":
+    if normalize_division(getattr(project, "Division", "")) != "Gold":
         return None
 
     return project
@@ -493,7 +490,7 @@ def get_gold_teams_for_teacher(admin_user) -> list[Teams]:
 def get_gold_projects() -> list[Projects]:
     return (
         Projects.query
-        .filter(Projects.Division == "gold")
+        .filter(Projects.Division == "Gold")
         .order_by(
             Projects.OrderIndex.is_(None),
             Projects.OrderIndex.asc(),
@@ -683,7 +680,7 @@ def get_visible_submissions():
                 return jsonify({'message': 'Missing or invalid team_id'}), 400
 
             team = Teams.query.get(team_id)
-            if not team or normalize_division(getattr(team, "Division", "")) != "gold":
+            if not team or normalize_division(getattr(team, "Division", "")) != "Gold":
                 return jsonify({'message': 'Gold team not found'}), 404
 
             if project_id is not None:

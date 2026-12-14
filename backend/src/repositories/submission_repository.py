@@ -58,9 +58,9 @@ class SubmissionRepository():
             OutputFilepath=output,
             CodeFilepath=codepath,
             Time=time,
-            Team=team_id,
-            User=user_id,
-            Project=project_id,
+            TeamId=team_id,
+            StudentId=user_id,
+            ProjectId=project_id,
             IsPassing=status,
             TestCaseResults=str(testcase_results),
         )
@@ -73,29 +73,29 @@ class SubmissionRepository():
         thisdic = {}
         project_ids = Projects.query.with_entities(Projects.Id).all()
         for proj in project_ids:
-            count = Submissions.query.with_entities(Submissions.User).filter(Submissions.Project == proj[0]).distinct().count()
+            count = Submissions.query.with_entities(Submissions.StudentId).filter(Submissions.ProjectId == proj[0]).distinct().count()
             thisdic[proj[0]] = count
         return thisdic
 
     def get_latest_submission_by_team(self, team_id: int) -> Dict[int, Submissions]:
         rows = (
             Submissions.query
-            .filter(Submissions.Team == team_id)
+            .filter(Submissions.TeamId == team_id)
             .order_by(desc(Submissions.Time))
             .all()
         )
 
         latest_by_project: Dict[int, Submissions] = {}
         for row in rows:
-            if row.Project not in latest_by_project:
-                latest_by_project[row.Project] = row
+            if row.ProjectId not in latest_by_project:
+                latest_by_project[row.ProjectId] = row
 
         return latest_by_project
 
     def get_latest_submission_for_team(self, team_id: int) -> Submissions:
         return (
             Submissions.query
-            .filter(Submissions.Team == team_id)
+            .filter(Submissions.TeamId == team_id)
             .order_by(desc(Submissions.Time))
             .first()
         )
@@ -117,32 +117,32 @@ class SubmissionRepository():
     def get_submission_counts_by_team(self, team_id: int) -> Dict[int, int]:
         rows = (
             Submissions.query
-            .filter(Submissions.Team == team_id)
+            .filter(Submissions.TeamId == team_id)
             .all()
         )
 
         counts: Dict[int, int] = defaultdict(int)
         for row in rows:
-            counts[int(row.Project)] += 1
+            counts[int(row.ProjectId)] += 1
 
         return dict(counts)
 
     def get_most_recent_submission_by_project(self, project_id: int, user_ids: List[int]) -> Dict[int, Submissions]:
         holder = Submissions.query.filter(
-            and_(Submissions.Project == project_id, Submissions.User.in_(user_ids))
+            and_(Submissions.ProjectId == project_id, Submissions.StudentId.in_(user_ids))
         ).order_by(desc(Submissions.Time)).all()
 
         bucket = {}
         for obj in holder:
-            if obj.User in bucket:
-                if bucket[obj.User].Time < obj.Time:
-                    bucket[obj.User] = obj
+            if obj.StudentId in bucket:
+                if bucket[obj.StudentId].Time < obj.Time:
+                    bucket[obj.StudentId] = obj
             else:
-                bucket[obj.User] = obj
+                bucket[obj.StudentId] = obj
         return bucket
 
     def get_all_submissions_for_project(self, project_id):
-        submissions = Submissions.query.filter(Submissions.Project == project_id).all()
+        submissions = Submissions.query.filter(Submissions.ProjectId == project_id).all()
         return submissions
 
     def create_help_request(self, student_id: int, teacher_id: int, problem_id: int, reason: str, description: str) -> int:

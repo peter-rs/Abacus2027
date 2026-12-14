@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, UniqueConstraint, Text, DateTime
+from sqlalchemy import CheckConstraint, Column, Integer, String, Boolean, UniqueConstraint, Text, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql.schema import ForeignKey
 from sqlalchemy.types import Date
@@ -13,7 +13,7 @@ class Projects(db.Model):
     Name = Column(String, nullable=False)
     Language = Column(String, nullable=False)
     Type = Column(String, nullable=False)
-    Division = Column(String, nullable=False, default="blue")
+    Division = Column(String(5), nullable=False, default="Blue")
     DescriptionText = Column(String)
     OrderIndex = Column(Integer)
     GoldProblemType = Column(String(20), nullable=False, default="normal")
@@ -22,17 +22,21 @@ class Projects(db.Model):
     AsnDescriptionPath = Column(String)
     AdditionalFilePath = Column(String)
 
+    __table_args__ = (
+        CheckConstraint("Division IN ('Blue', 'Gold')", name='chk_projects_division'),
+    )
+
 
 class Submissions(db.Model):
     __tablename__ = "Submissions"
     Id = Column(Integer, primary_key=True)
-    OutputFilepath = Column(String)
-    CodeFilepath = Column(String)
-    IsPassing = Column(Boolean)
-    Time = Column(Date)
-    Team = Column(Integer, ForeignKey('Teams.Id'))
-    User = Column(Integer, ForeignKey('StudentUsers.Id'))
-    Project = Column(Integer, ForeignKey('Projects.Id'))
+    OutputFilepath = Column(String, nullable=False)
+    CodeFilepath = Column(String, nullable=False)
+    IsPassing = Column(Boolean, nullable=False)
+    Time = Column(Date, nullable=False)
+    TeamId = Column(Integer, ForeignKey('Teams.Id'), nullable=False)
+    StudentId = Column(Integer, ForeignKey('StudentUsers.Id'), nullable=False)
+    ProjectId = Column(Integer, ForeignKey('Projects.Id'), nullable=False)
     TestCaseResults = Column(String)
 
 
@@ -40,7 +44,7 @@ class LoginAttempts(db.Model):
     __tablename__ = "LoginAttempts"
     Id = Column(Integer, primary_key=True)
     Time = Column(Date)
-    IPAddress = Column(String)
+    IPAddress = Column(String, nullable=False)
     Email = Column(String(256), nullable=False)
 
 
@@ -70,6 +74,10 @@ class Teams(db.Model):
     Division = Column(String(5))
     IsOnline = Column(Boolean, default=False)
 
+    __table_args__ = (
+        CheckConstraint("Division IN ('Blue', 'Gold', 'Eagle')", name='chk_teams_division'),
+        UniqueConstraint('SchoolId', 'TeamNumber', name='uq_teams_school_teamnumber'),
+    )
 
 class AdminUsers(db.Model):
     __tablename__ = "AdminUsers"
@@ -81,8 +89,6 @@ class AdminUsers(db.Model):
     PasswordHash = Column(String(255))
     IsLocked = Column(Boolean, default=False)
     Role = Column(Integer, nullable=False, default=0)  # 0 teacher, 1 system admin, 2 competition admin
-    Question1 = Column(String(255))
-    Question2 = Column(String(255))
 
 
 
@@ -92,7 +98,10 @@ class CompetitionAdminDivisions(db.Model):
     Id = Column(Integer, primary_key=True, autoincrement=True)
     AdminId = Column(Integer, ForeignKey('AdminUsers.Id', ondelete='CASCADE'), nullable=False)
     Division = Column(String(5), nullable=False)  # 'Blue' | 'Gold' | 'Eagle' (case-sensitive in SQL)
-    __table_args__ = (UniqueConstraint('AdminId', 'Division', name='uq_admin_division'),)
+    __table_args__ = (
+    UniqueConstraint('AdminId', 'Division', name='uq_admin_division'),
+    CheckConstraint("Division IN ('Blue', 'Gold', 'Eagle')", name='chk_cad_division'),
+    )
 
 
 class StudentUsers(db.Model):
@@ -106,6 +115,9 @@ class StudentUsers(db.Model):
     PasswordHash = Column(String(255))
     IsLocked = Column(Boolean, default=False)
 
+    __table_args__ = (
+        UniqueConstraint('TeamId', 'MemberId', name='uq_studentusers_team_member'),
+    )
 
 class HelpRequests(db.Model):
     __tablename__ = "HelpRequests"
@@ -171,6 +183,7 @@ class ScoreboardSnapshots(db.Model):
 
     __table_args__ = (
         UniqueConstraint('Division', 'IsOnline', 'Minute', name='scoreboardsnapshots_division_online_minute_unique'),
+        CheckConstraint("Division IN ('Blue', 'Gold', 'Eagle')", name='chk_scoreboardsnapshots_division'),
     )
 
 
@@ -192,3 +205,13 @@ class GoldDivision(db.Model):
         ForeignKey('StudentUsers.Id'),
         nullable=True,
     )
+
+class SchoolTshirtOrders(db.Model):
+    """Shirt counts per size for one school (one row per school)."""
+    __tablename__ = "SchoolTshirtOrders"
+    SchoolId = Column(Integer, ForeignKey('Schools.Id', ondelete='CASCADE'), primary_key=True)
+    Small = Column(Integer, nullable=False, default=0)
+    Medium = Column(Integer, nullable=False, default=0)
+    Large = Column(Integer, nullable=False, default=0)
+    XLarge = Column(Integer, nullable=False, default=0)
+    UpdatedAt = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
