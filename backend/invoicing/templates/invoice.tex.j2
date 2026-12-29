@@ -1,0 +1,98 @@
+% invoice letter, filled in by render_tex() in invoice_service.py
+% \VAR values are escaped automatically, don't escape by hand
+\documentclass[12pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[letterpaper,left=1in,right=1in,top=1.09in,bottom=1in,headheight=15pt,headsep=5pt,footskip=0.44in]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+
+\definecolor{accent}{HTML}{\VAR{accent_color}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{9pt}
+
+% header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhfoffset[L,R]{0.25in}
+\renewcommand{\headrulewidth}{0.8pt}
+\renewcommand{\footrulewidth}{0.8pt}
+\renewcommand{\footruleskip}{5.75pt}
+\renewcommand{\headrule}{{\color{accent}\hrule width\headwidth height\headrulewidth\vskip-\headrulewidth}}
+\renewcommand{\footrule}{{\color{accent}\vskip-\footruleskip\vskip-\footrulewidth\hrule width\headwidth height\footrulewidth\vskip\footruleskip}}
+\fancyhead[C]{\sffamily\fontsize{11.6pt}{14pt}\selectfont\color{accent}\VAR{header}}
+\fancyfoot[C]{\sffamily\scriptsize \BLOCK{ for part in footer_parts }\VAR{part}\BLOCK{ if not loop.last }\qquad \BLOCK{ endif }\BLOCK{ endfor }}
+
+\begin{document}
+
+% logo, or the university name if there is no logo file
+\BLOCK{ if logo_file }
+\makebox[\textwidth][c]{\includegraphics[width=\VAR{logo_width}]{\VAR{logo_file}}}\par
+\BLOCK{ else }
+\makebox[\textwidth][c]{\parbox[c][0.95in][c]{\textwidth}{\centering\LARGE\bfseries\color{accent}\VAR{university}}}\par
+\BLOCK{ endif }
+
+% sender block and date on the right
+\vspace{-0.31in}
+\hspace*{0.76\textwidth}\makebox[0pt][l]{\parbox[t]{0.34\textwidth}{\small\raggedright
+\BLOCK{ for line in sender_lines }
+{}\VAR{line}\par
+\BLOCK{ endfor }
+\vspace{\baselineskip}
+{}\VAR{date}\par}}\par
+
+% recipient
+{\raggedright\setlength{\parskip}{0pt}%
+\textbf{\VAR{labels.invoice_to}}\par
+\BLOCK{ for line in recipient_lines }
+{}\VAR{line}\par
+\BLOCK{ endfor }
+}
+
+% letter
+\vspace{9pt}
+\BLOCK{ if salutation }
+{}\VAR{salutation}\par
+\BLOCK{ endif }
+\BLOCK{ for paragraph in body_paragraphs }
+{}\VAR{paragraph}\par
+\BLOCK{ endfor }
+
+\vspace{27pt}
+\BLOCK{ if closing }
+\hspace*{0.485\textwidth}\parbox[t]{0.5\textwidth}{\raggedright{}\VAR{closing}}\par
+\BLOCK{ endif }
+\BLOCK{ if signature }
+\hspace*{0.485\textwidth}\parbox[t]{0.5\textwidth}{\raggedright{}\VAR{signature}}\par
+\BLOCK{ endif }
+
+% payment instructions
+\vspace{27pt}
+{}\VAR{pay_before}\textbf{\VAR{payee}}\VAR{pay_after}\par
+\vspace{9pt}
+{\raggedright\setlength{\parskip}{0pt}%
+\BLOCK{ for line in remit_lines }
+{}\VAR{line}\par
+\BLOCK{ endfor }
+}
+
+% line items. longtable so a long list continues on the next page
+\setlength{\LTpre}{0pt}\setlength{\LTpost}{0pt}\setlength{\LTleft}{0pt}\setlength{\LTright}{\fill}
+\vspace{8pt}
+\begin{longtable}{@{\hspace{3.7pt}}>{\raggedright\arraybackslash}p{0.42\textwidth}@{}>{\raggedleft\arraybackslash}p{\dimexpr0.11\textwidth-3.7pt\relax}@{}>{\raggedleft\arraybackslash}p{0.242\textwidth}@{}>{\raggedleft\arraybackslash}p{0.2135\textwidth}@{\hspace{6pt}}}
+\hline
+{}\VAR{labels.description} & \VAR{labels.quantity} & \VAR{labels.unit_price} & \VAR{labels.amount}\\
+\hline\hline
+\endhead
+\BLOCK{ for row in rows }
+\BLOCK{ if loop.first }\rule{0pt}{25pt}\BLOCK{ endif }{}\VAR{row.description} & \VAR{row.quantity} & \VAR{row.unit_price} & \VAR{row.amount}\BLOCK{ if loop.last }\rule[-18.5pt]{0pt}{0pt}\BLOCK{ endif }\\
+\BLOCK{ endfor }
+\hline\hline
+\rule{0pt}{24.5pt}\textbf{\VAR{labels.total}} & & & \textbf{\VAR{total}}\\
+\end{longtable}
+
+\end{document}

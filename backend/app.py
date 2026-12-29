@@ -15,8 +15,9 @@ from src.schools import school_api
 from src.teams import team_api
 from src.error import error_api
 from src.gold_division import gold_division_api
+from src.invoices import invoice_api
 from src.jwt_manager import jwt
-from src import teams, schools, auth, projects, submission, upload, gold_division, eagle_home
+from src import teams, schools, auth, projects, submission, upload, gold_division, eagle_home, invoices
 from src.services import timeout_service
 import os
 from src.jobs.scoreboard_job import add_scoreboard_job
@@ -32,7 +33,7 @@ def create_app():
     app = Flask(__name__)
     container = Container()
     app.container = container
-    container.wire(modules=[teams, schools, auth, projects, submission, upload, gold_division, eagle_home, timeout_service])
+    container.wire(modules=[teams, schools, auth, projects, submission, upload, gold_division, eagle_home, invoices, timeout_service])
     
     TEACHER_DIR = "/tabot-files/project-files/teacher-files"
     STUDENT_DIR = "/tabot-files/project-files/student-files"
@@ -67,6 +68,7 @@ def create_app():
     app.register_blueprint(team_api, url_prefix='/api/teams')
     app.register_blueprint(gold_division_api, url_prefix='/api/gold-division')
     app.register_blueprint(eagle_home.eagle_api, url_prefix='/api/eagle')
+    app.register_blueprint(invoice_api, url_prefix='/api/invoices')
     app.register_blueprint(error_api,url_prefix='/api/error')
 
     # Initialize extensions

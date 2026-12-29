@@ -6,6 +6,11 @@ WORKDIR /app
 # Set timezone
 ENV TZ=America/Chicago
 
+# Install LaTeX for invoice PDFs
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        texlive-latex-base texlive-latex-recommended texlive-fonts-recommended lmodern \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy the requirements file into the image
 COPY ./requirements.txt /app/requirements.txt
 

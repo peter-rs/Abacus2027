@@ -1,0 +1,68 @@
+# Copy this file to invoice.yaml (same folder) and edit the copy.
+#
+# Changes take effect on the next invoice; no restart or rebuild needed.
+
+issuer:
+  university: Example University
+  # small line at the top of every page
+  header: Department of Computer Science
+  # printed along the bottom of every page
+  footer:
+    - Example Hall
+    - P.O. Box 0000
+    - Example City, ST 00000-0000
+    - Telephone (000) 000-0000
+    - Fax (000) 000-0000
+  # put the logo in assets/ (png, jpg or pdf). without one the university name is printed instead
+  logo: assets/logo.png
+  logo_width_in: 1.6
+  # hex color without the #
+  accent_color: "003366"
+
+# printed top right, the name is also the signature
+sender:
+  name: Jane Q. Example, Ph.D
+  title: Professor
+  phone: 000-000-0000
+  email: jane.example@example.edu
+
+payment:
+  payee: Example University
+  # {payee} becomes the payee above, in bold
+  instruction: "Please make payment to {payee} and send to:"
+  remit_to:
+    - Jane Example
+    - CS Department - Example Hall
+    - P.O. Box 0000
+    - Example City, ST 00000-0000
+
+event:
+  name: Wisconsin-Dairyland High School Programming Competition
+  venue: Example University campus
+
+letter:
+  salutation: "To Whom It May Concern,"
+  # placeholders: {year} {event_name} {venue} {event_date}, blank line between paragraphs
+  # year and date come from COMPETITION_DATE in backend/src/constants.py
+  body: "Please find below an invoice for the {year} {event_name}, to take place at {venue} on {event_date}."
+  closing: "Best Regards,"
+
+labels:
+  invoice_to: "Invoice To:"
+  description: Description of Service
+  quantity: Quantity
+  unit_price: Unit Price
+  amount: Amount
+  total: Balance Due
+
+pricing:
+  currency_symbol: "$"
+  # {division} becomes Blue, Gold or Eagle. virtual teams get the suffix added
+  item_label: "Registration, {division} Division"
+  virtual_suffix: " (Virtual)"
+  # price per team, the home page shows these too
+  per_team:
+    in_person: {Blue: 80, Gold: 60, Eagle: 60}
+    virtual: {Blue: 60, Gold: 50, Eagle: 50}
+  # teams with fewer students than this are left off the invoice. 0 bills every team
+  billable_min_members: 1

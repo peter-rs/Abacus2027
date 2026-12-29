@@ -17,6 +17,7 @@ import AdminMenu from './pages/abacus/AdminMenu';
 import CompetitionAdminHome from './pages/abacus/CompetitionAdminHome';
 import AdminCreateCompetitionAdmin from './pages/abacus/AdminCreateCompetitionAdmin';
 import AdminSchoolRoster from './pages/abacus/AdminSchoolRoster';
+import AdminInvoice from './pages/abacus/AdminInvoice';
 import AdminProjectListBlue from './pages/abacus/AdminProjectListBlue';
 import AdminProjectListGold from './pages/abacus/AdminProjectListGold';
 import AdminBlueProjectManage from './pages/abacus/AdminBlueProjectManage';
@@ -200,6 +201,14 @@ class App extends Component {
                         element={
                             <ProtectedRoute requiredAdminRole={1}>
                                 <AdminSchoolRoster />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/admin/:school_id/invoice"
+                        element={
+                            <ProtectedRoute requiredAdminRole={1}>
+                                <AdminInvoice />
                             </ProtectedRoute>
                         }
                     />
