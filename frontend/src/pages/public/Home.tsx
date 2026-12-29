@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import axios from "axios";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet";
 
@@ -11,9 +12,66 @@ import CompetitionStageStatus, {
     fetchCompetitionSchedule,
 } from "../components/CompetitionStageStatus";
 
+type DivisionPrice = { division: string; price: number };
+
+// from GET /invoices/prices, same prices the invoices use
+type PriceList = {
+    currencySymbol: string;
+    inPerson: DivisionPrice[];
+    virtual: DivisionPrice[];
+};
+
 type HomeState = {
     competitionSchedule: CompetitionSchedule | null;
+    prices: PriceList | null;
+    pricesUnavailable: boolean;
 };
+
+function formatPrice(amount: number, symbol: string): string {
+    const digits = Number.isInteger(amount) ? 0 : 2;
+    return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+// divisions with the same price share a row, cheapest first
+function priceRows(prices: DivisionPrice[]): { label: string; price: number }[] {
+    const groups = new Map<number, string[]>();
+    for (const { division, price } of prices) {
+        groups.set(price, [...(groups.get(price) ?? []), division]);
+    }
+    return [...groups.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([price, divisions]) => ({
+            label:
+                divisions.length > 1
+                    ? `${divisions.slice(0, -1).join(", ")} & ${divisions[divisions.length - 1]}`
+                    : divisions[0],
+            price,
+        }));
+}
+
+function PricingCard({ title, prices, symbol }: { title: string; prices: DivisionPrice[]; symbol: string }) {
+    return (
+        <div className="pricing-card">
+            <h3 className="card-title">{title}</h3>
+            <table className="pricing-table">
+                <thead>
+                    <tr>
+                        <th>Division</th>
+                        <th>Price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {priceRows(prices).map((row) => (
+                        <tr key={row.label}>
+                            <td>{row.label}</td>
+                            <td>{formatPrice(row.price, symbol)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
 
 function parseNaiveDateTime(value: string): Date {
     const [datePart, timePart = "00:00:00"] = String(value || "").split("T");
@@ -67,6 +125,8 @@ class Home extends Component<Record<string, never>, HomeState> {
 
     state: HomeState = {
         competitionSchedule: null,
+        prices: null,
+        pricesUnavailable: false,
     };
 
     componentDidMount() {
@@ -76,6 +136,19 @@ class Home extends Component<Record<string, never>, HomeState> {
             })
             .catch(() => {
                 this.setState({ competitionSchedule: null });
+            });
+
+        axios
+            .get(`${(import.meta.env.VITE_API_URL as string) || ""}/invoices/prices`)
+            .then((res) => {
+                const prices = res.data as PriceList;
+                if (!Array.isArray(prices?.inPerson) || !Array.isArray(prices?.virtual)) {
+                    throw new Error("Unexpected price list");
+                }
+                this.setState({ prices });
+            })
+            .catch(() => {
+                this.setState({ pricesUnavailable: true });
             });
     }
 
@@ -94,6 +167,7 @@ class Home extends Component<Record<string, never>, HomeState> {
         const registrationDeadline = formatLongDateTime(
             this.state.competitionSchedule?.registrationEnd
         );
+        const prices = this.state.prices;
 
         return (
             <div className="home-page">
@@ -238,50 +312,18 @@ class Home extends Component<Record<string, never>, HomeState> {
                         sent to each school.
                     </p>
                     <p className="sec-text bold close">Pricing Per Team</p>
-                    <div className="pricing-grid">
-                        <div className="pricing-card">
-                            <h3 className="card-title">In-Person Participation</h3>
-                            <table className="pricing-table">
-                                <thead>
-                                    <tr>
-                                        <th>Division</th>
-                                        <th>Price</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>Gold & Eagle</td>
-                                        <td>$60</td>
-                                    </tr>
-                                    <tr>
-                                        <td>Blue</td>
-                                        <td>$80</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                    {prices ? (
+                        <div className="pricing-grid">
+                            <PricingCard title="In-Person Participation" prices={prices.inPerson} symbol={prices.currencySymbol} />
+                            <PricingCard title="Virtual Participation" prices={prices.virtual} symbol={prices.currencySymbol} />
                         </div>
-                        <div className="pricing-card">
-                            <h3 className="card-title">Virtual Participation</h3>
-                            <table className="pricing-table">
-                                <thead>
-                                    <tr>
-                                        <th>Division</th>
-                                        <th>Price</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>Gold & Eagle</td>
-                                        <td>$50</td>
-                                    </tr>
-                                    <tr>
-                                        <td>Blue</td>
-                                        <td>$60</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                    ) : (
+                        <p className="sec-text close">
+                            {this.state.pricesUnavailable
+                                ? "Pricing is unavailable right now. Please check back soon."
+                                : "Loading..."}
+                        </p>
+                    )}
                     <p className="sec-text">
                         Registration closes on <span className="bold">{registrationDeadline}</span>.
                     </p>

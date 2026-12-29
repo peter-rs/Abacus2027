@@ -607,6 +607,17 @@ const AdminSchoolRoster = () => {
                           >
                             Team Manage
                           </button>
+                          <button
+                            type="button"
+                            className="row-action"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              navigate(`/admin/${s.id}/invoice`);
+                            }}
+                          >
+                            Invoice
+                          </button>
                         </td>
                       </tr>
                     );

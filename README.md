@@ -56,6 +56,22 @@ Download DBDeaver: https://dbeaver.io/download/
 
 In DBBeaver, connect to: ```localhost:3306```
 
+## Invoices
+
+Admins can make a PDF invoice for a school from Admin Menu > School List > Invoice.
+
+It works right away with placeholder details. To use real ones, go into the backend/invoicing folder and run:
+
+```cp invoice.example.yaml invoice.yaml```
+
+Edit ```invoice.yaml``` and put your logo at ```assets/logo.png```. 
+
+Prices are set in that file too. The home page shows the same prices.
+
+```docker compose build backend```
+
+See ```backend/invoicing/README.md``` for everything else.
+
 ## Continuous Integration
 
 Every pull request and every push to `main` runs `.github/workflows/ci.yml` on GitHub Actions:
@@ -68,7 +84,7 @@ Run the backend tests locally (Python 3.10+):
 
 ```cd backend && pip install -r requirements.txt && pytest```
 
-The tests set dummy values for the required environment variables themselves, so no `.env.backend` is needed.
+The tests set dummy values for the required environment variables themselves, so no `.env.backend` is needed. The invoice PDF tests are skipped if `pdflatex` is not installed.
 
 ## Pushing Docker Image to Production:
 

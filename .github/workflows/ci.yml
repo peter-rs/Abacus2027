@@ -60,6 +60,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Install LaTeX for the invoice PDF tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base texlive-latex-recommended texlive-fonts-recommended lmodern
+
       - name: Sanity-check native/heavy imports
         run: python -c "import pam, sklearn, lxml; print('ok')"
 

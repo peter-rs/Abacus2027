@@ -9,6 +9,7 @@ EXPECTED_PREFIXES = [
     "/api/teams",
     "/api/gold-division",
     "/api/eagle",
+    "/api/invoices",
     "/api/error",
 ]
 

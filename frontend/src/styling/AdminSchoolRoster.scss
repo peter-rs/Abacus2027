@@ -430,6 +430,10 @@
   font-weight: 600;
 }
 
+.row-action + .row-action {
+  margin-left: 8px;
+}
+
 .row-action:hover {
   background: #f9fafb;
 }
