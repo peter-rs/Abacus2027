@@ -214,8 +214,4 @@ class SchoolTshirtOrders(db.Model):
     Medium = Column(Integer, nullable=False, default=0)
     Large = Column(Integer, nullable=False, default=0)
     XLarge = Column(Integer, nullable=False, default=0)
-<<<<<<< HEAD
     UpdatedAt = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
-=======
-    UpdatedAt = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
->>>>>>> roles
