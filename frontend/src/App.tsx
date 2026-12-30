@@ -13,6 +13,8 @@ import LandingPage from './pages/public/Landing';
 import NotFound from './pages/public/NotFound';
 import Scoreboard from './pages/public/Scoreboard';
 
+import TeacherHome from './pages/abacus/TeacherHome';
+import TeacherTshirts from './pages/abacus/TeacherTshirts';
 import AdminMenu from './pages/abacus/AdminMenu';
 import CompetitionAdminHome from './pages/abacus/CompetitionAdminHome';
 import AdminCreateCompetitionAdmin from './pages/abacus/AdminCreateCompetitionAdmin';
@@ -274,6 +276,22 @@ class App extends Component {
                         element={
                             <ProtectedRoute requiredAdminRole={1}>
                                 <AdminUpload />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/teacher/home"
+                        element={
+                            <ProtectedRoute requiredAdminRole={0}>
+                                <TeacherHome />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/teacher/tshirts"
+                        element={
+                            <ProtectedRoute requiredAdminRole={0}>
+                                <TeacherTshirts />
                             </ProtectedRoute>
                         }
                     />

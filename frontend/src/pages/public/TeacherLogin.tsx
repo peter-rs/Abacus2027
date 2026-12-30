@@ -75,7 +75,7 @@ class TeacherLogin extends Component<{}, TeacherLoginPageState> {
   render() {
     if (this.state.isLoggedIn) {
       if (this.state.role === 0) {
-        return <Navigate to="/teacher/team-manage" replace />;
+        return <Navigate to="/teacher/home" replace />;
       }
       if (this.state.role === 2) {
         return <Navigate to="/competition-admin" replace />;
