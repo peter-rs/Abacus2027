@@ -12,16 +12,21 @@ class Division(Enum):
     EAGLE = "Eagle"
 
 # Issues from difference in storage
-def normalize_division(value): 
+def _division_enum(value): 
     """Teams stores 'Blue', Projects stores 'blue'. Compare through this."""
     v = str(value or "").strip().lower()
     return next((d for d in Division if d.value.lower() == v), None)
+
+def normalize_division(value, default: str = "Blue") -> str:
+    """Anything that doesn't match a known division falls back to `default`."""
+    found = _division_enum(value)
+    return found.value if found else default
 
 def parse_divisions(values) -> list[str] | None:
     """gets division names and akes out duplicates, returns None if empty or unknown"""
     if not isinstance(values, (list, tuple)) or not values:
         return None
-    found = [normalize_division(v) for v in values]
+    found = [_division_enum(v) for v in values]
     if any(d is None for d in found):
         return None
     return list(dict.fromkeys(d.value for d in found))
@@ -41,21 +46,21 @@ GOLD_MEMBER_MIN = 2
 GOLD_MEMBER_MAX = 3
 
 EAGLE_MEMBER_MIN = 2
-EAGLE_MEMBER_MAX = 4
+EAGLE_MEMBER_MAX = 3
 
 # Problem Max
 COMPETITION_PROBLEM_MAX = 10
 
 # Competition Date Info
-COMPETITION_DATE = (2026, 4, 15)
+COMPETITION_DATE = (2027, 4, 14)  # year, month, day
 
-REGISTRATION_END = datetime(2026, 3, 27, 23, 59, 59)
-PRACTICE_START = datetime(2026, 3, 30, 8, 0)
+REGISTRATION_END = datetime(2027, 3, 27, 23, 59, 59)
+PRACTICE_START = datetime(2027, 3, 30, 8, 0)
 PRACTICE_END = datetime(*COMPETITION_DATE, 9, 0)
 
 COMPETITION_START = datetime(*COMPETITION_DATE, 9, 0)
 COMPETITION_END = datetime(*COMPETITION_DATE, 12, 0)
-STUDENT_SUBMISSION_UNLOCK = datetime(2026, 4, 16, 12, 0)
+STUDENT_SUBMISSION_UNLOCK = datetime(2027, 4, 15, 12, 0)
 
 SCOREBOARD_FREEZE = datetime(*COMPETITION_DATE, 11, 30)
 SCOREBOARD_RELEASE = datetime(*COMPETITION_DATE, 14, 0)
@@ -116,3 +121,15 @@ def get_minute_index(start: datetime, now: datetime | None = None) -> int:
     if current < start:
         return -1
     return int((current - start).total_seconds() // 60)
+
+MAX_TSHIRTS_PER_SIZE = 50
+
+def parse_count(value, maximum: int):
+    """Whole number from 0 to `maximum` (an int or a string of digits), or None for anything else."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if isinstance(value, int) and 0 <= value <= maximum:
+        return value
+    return None
